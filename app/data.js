@@ -35,6 +35,19 @@ const CFG = {
       HOD: 'AH', HOD_COMMENT: 'AI', APPROVED_AMT: 'AJ', DIR: 'AK', LOCK: 'AL', REQ_MONTH: 'AM', MGMT: 'AN', RATE: 'AO', USD: 'AP', PARENT: 'AQ', EST_PRICE: 'K' },
     // Bảng PIC / thư mục / kiểu quy trình của từng file: lấy qua cổng chung (action 'profiles'), không để trong app public
   },
+  rules: {                           // Sheet "MMH Approval Rules - Định mức chi phí" (backend approval-rules), theo Quy định MMH-002
+    backend: 'approval-rules',
+    tab: 'Dinh muc',
+    rankTab: 'Chuc danh',              // A PIC (tên như cột D file chi phí) · B Email · C Chức danh
+    head: ['Tên định mức', 'Từ khoá (có 1 trong các từ)', 'Và có thêm 1 trong các từ', 'Trừ khi có 1 trong các từ', 'Loại chi phí bắt đầu bằng (cột O)',
+      'Chức danh', 'Đơn vị của dòng', 'Hạn mức', 'Tiền tệ', 'Áp dụng cho', 'Mức', 'Ghi chú / căn cứ'],
+    rankHead: ['PIC (tên như cột D)', 'Email', 'Chức danh'],
+    scopes: ['Đơn giá', 'Thành tiền', 'Tổng chứng từ'],
+    levels: ['Cảnh báo', 'Chặn'],
+    ranks: ['Giám đốc', 'Trưởng phòng', 'Nhân viên'],
+    currencies: ['VND', 'USD'],
+    defaultRank: 'Nhân viên'
+  },
   sample: {
     label: 'Hàng mẫu',
     backend: 'sample-request',
@@ -390,20 +403,21 @@ function expenseGroups(backend, list) {
     g.lines.push({ row: x._row, desc: cell(r, c.DESC), qty: cell(r, c.QTY), unit: cell(r, c.UNIT), est: money(cell(r, c.EST)),
       estPrice: cell(r, c.EST_PRICE), reqDate: cell(r, c.REQ_DATE), payType: cell(r, c.PAY_TYPE),
       approved: money(cell(r, c.APPROVED_AMT)) || money(cell(r, c.EST)), cur: (cell(r, c.CUR) || 'VND').toUpperCase(),
-      proposalMonth: cell(r, c.MONTH), reqMonth: cell(r, c.REQ_MONTH) });
+      proposalMonth: cell(r, c.MONTH), reqMonth: cell(r, c.REQ_MONTH), expType: cell(r, c.EXP_TYPE) || g.expType, usd: money(cell(r, c.USD)) });
   });
   return { order, map };
 }
 function curTotals(lines, field) { const t = {}; lines.forEach(l => { t[l.cur] = (t[l.cur] || 0) + (l[field] || 0); }); return t; }
 function curText(t) { return Object.keys(t).filter(k => t[k]).map(k => Math.round(t[k]).toLocaleString('vi-VN') + ' ' + (k === 'THB' ? 'BAHT' : k)).join(' + ') || '0'; }
 function expenseItem(g, info) {
-  const tot = curTotals(g.lines, 'approved'), est = curTotals(g.lines, 'est');
+  const tot = curTotals(g.lines, 'approved'), est = curTotals(g.lines, 'est'), over = checkRules(g);
   return {
+    over: over.map(o => o.text), overLevel: over.some(o => o.block) ? 'block' : (over.length ? 'warn' : ''), overRows: over.map(o => o.row).filter(Boolean),
     source: 'expense', id: g.backend + '|' + g.doc, no: g.doc, backend: g.backend, pic: g.pic, when: g.recMonth || g.month, whenLabel: 'Ghi nhận',
     status: g.status, docType: g.type, desc: g.lines.map(l => l.desc).filter(Boolean).join(' · '), lineCount: g.lines.length,
     amount: tot.VND || 0, amountText: curText(tot), purpose: g.expType,
     reqDate: g.reqDate, payType: g.payType, recMonth: g.recMonth, proposalMonth: g.month,
-    chips: [g.reqDate && ['📅', 'Cần ngày ' + g.reqDate], g.payType && ['💳', g.payType], g.recMonth && ['🗓', 'Ghi nhận ' + g.recMonth]].filter(Boolean),
+    chips: [over.length && ['⚠', over.length === 1 ? over[0].short : 'Vượt ' + over.length + ' định mức'], g.reqDate && ['📅', 'Cần ngày ' + g.reqDate], g.payType && ['💳', g.payType], g.recMonth && ['🗓', 'Ghi nhận ' + g.recMonth]].filter(Boolean),
     fields: [['Chứng từ', g.type + ' · ' + g.doc], ['PIC', g.pic], ['Tháng đề xuất', g.month], ['Ngày đề xuất', g.date], ['Ngày cần (yêu cầu)', g.reqDate],
       ['Tháng ghi nhận chi phí', g.recMonth], ['Hình thức thanh toán', g.payType], ['Loại chi phí', g.expType], ['Loại quản lý', g.mgmt],
       ['Nhà cung cấp dự kiến', g.supplier], ['Số tiền dự kiến', curText(est)], ['Số tiền HOD duyệt', curText(tot)],
@@ -413,6 +427,106 @@ function expenseItem(g, info) {
       Math.round(l.approved).toLocaleString('vi-VN') + ' ' + l.cur] })),
     link: info.spreadsheetId ? sheetLink(info.spreadsheetId, info.gid, g.rows[0]) : ''
   };
+}
+// ---------------- ĐỊNH MỨC CHI PHÍ ----------------
+// Sheet approval-rules: tab "Dinh muc" (mỗi dòng 1 định mức) + tab "Chuc danh" (PIC → Giám đốc / Trưởng phòng / Nhân viên).
+// App chỉ CẢNH BÁO khi duyệt, không tự từ chối. Một định mức áp vào 1 dòng chi phí khi:
+//   • nội dung (cột H) có 1 từ ở "Từ khoá" (trống = mọi dòng), VÀ có 1 từ ở "Và có thêm" (nếu điền), VÀ KHÔNG có từ nào ở "Trừ khi";
+//     từ khoá viết có dấu → khớp đúng dấu; viết không dấu → khớp cả có dấu lẫn không dấu; từ ngắn (≤4 ký tự) phải đứng riêng;
+//   • cột O bắt đầu bằng 1 mã ở "Loại chi phí" (trống = mọi loại);
+//   • chức danh của PIC đúng "Chức danh" (trống = mọi người; PIC chưa có trong tab Chuc danh = Nhân viên);
+//   • đơn vị của dòng (cột J) là 1 trong "Đơn vị của dòng" (trống = mọi đơn vị) — dòng ghi "1 lần" cho cả chuyến sẽ không bị so đơn giá.
+// Đơn giá = số tiền ÷ số lượng · Thành tiền = cả dòng · Tổng chứng từ = cộng các dòng khớp trong 1 số chứng từ.
+// Số tiền = số HOD duyệt (AJ), trống thì số dự kiến (L). Tiền tệ USD → dùng cột quy đổi USD (AP).
+let RULES = [], RANKS = {};
+function splitList(v) { return String(v || '').split(/[;\n]/).map(x => x.trim()).filter(Boolean); }
+function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+function fold(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').normalize('NFC'); }
+function kwRe(k) {
+  k = k.normalize('NFC'); const plain = fold(k) === k;
+  const re = k.length >= 5 ? new RegExp(escRe(k), 'iu')       // từ dài: khớp cả khi viết dính (vd "công tácThailand")
+    : new RegExp('(^|[^\\p{L}\\p{N}])' + escRe(k) + '(?=$|[^\\p{L}\\p{N}])', 'iu');   // từ ngắn: phải đứng riêng (vd "hoa" ≠ "hoá đơn")
+  return t => re.test(plain ? fold(t) : String(t || '').normalize('NFC'));
+}
+function rankKey(s) { return fold(s).toLowerCase().replace(/\s+/g, ' ').trim(); }
+function parseRules(values) {
+  return (values || []).map((r, i) => {
+    const name = String(r[0] || '').trim(), limit = money(r[7]);
+    if (!name || !limit) return null;
+    const scope = /tổng|chứng từ/i.test(r[9]) ? 'doc' : /thành tiền|dòng/i.test(r[9]) ? 'line' : 'unit';
+    return { row: i + 2, name, any: splitList(r[1]).map(kwRe), also: splitList(r[2]).map(kwRe), not: splitList(r[3]).map(kwRe),
+      types: splitList(r[4]).map(t => t.toLowerCase()), ranks: splitList(r[5]).map(rankKey), units: splitList(r[6]).map(rankKey),
+      limit, cur: /usd|\$/i.test(r[8]) ? 'USD' : 'VND', scope, block: /chặn|cấm|block/i.test(r[10] || '') };
+  }).filter(Boolean);
+}
+function parseRanks(values) {
+  const m = {};
+  (values || []).forEach(r => { const rk = String(r[2] || '').trim(); if (!rk) return;
+    if (r[0]) m['n:' + rankKey(r[0])] = rk; if (r[1]) m['e:' + normEmail(r[1])] = rk; });
+  return m;
+}
+function rankOf(g) { return RANKS['e:' + normEmail(g.picEmail)] || RANKS['n:' + rankKey(g.pic)] || CFG.rules.defaultRank; }
+function ruleHits(rule, l, rank) {
+  const d = l.desc || '';
+  if (rule.ranks.length && rule.ranks.indexOf(rankKey(rank)) < 0) return false;
+  if (rule.types.length && !rule.types.some(t => String(l.expType || '').toLowerCase().indexOf(t) === 0)) return false;
+  if (rule.units.length && rule.units.indexOf(rankKey(l.unit)) < 0) return false;
+  if (rule.any.length && !rule.any.some(f => f(d))) return false;
+  if (rule.also.length && !rule.also.some(f => f(d))) return false;
+  if (rule.not.some(f => f(d))) return false;
+  return true;
+}
+function vndTxt(n) { return Math.round(n).toLocaleString('vi-VN') + ' ₫'; }
+function curTxt(n, cur) { return cur === 'USD' ? n.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' US$' : vndTxt(n); }
+function shortAmt(n, cur) { return cur === 'USD' ? Math.round(n) + '$' : n >= 1e9 ? +(n / 1e9).toFixed(1) + ' tỷ' : n >= 1e6 ? +(n / 1e6).toFixed(2) + ' tr' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(Math.round(n)); }
+function lineAmt(l, cur) { return cur === 'USD' ? (l.usd || (l.cur === 'USD' ? l.approved : 0)) : (l.cur === 'VND' ? l.approved : 0); }
+function checkRules(g) {
+  const out = [], rank = rankOf(g);
+  RULES.forEach(rule => {
+    const C = rule.cur, lines = g.lines.filter(l => lineAmt(l, C) > 0 && ruleHits(rule, l, rank));
+    if (!lines.length) return;
+    const pct = v => ' (vượt ' + Math.round(100 * (v - rule.limit) / rule.limit) + '%)', who = rule.ranks.length ? ' · ' + rank : '';
+    if (rule.scope === 'doc') {
+      const tot = lines.reduce((s, l) => s + lineAmt(l, C), 0);
+      if (tot > rule.limit) out.push({ block: rule.block, row: 0, short: rule.name + ' > ' + shortAmt(rule.limit, C),
+        text: rule.name + who + ': tổng ' + curTxt(tot, C) + ', định mức ' + curTxt(rule.limit, C) + pct(tot) });
+      return;
+    }
+    lines.forEach(l => {
+      const q = money(l.qty), per = rule.scope === 'line' ? '' : '/' + (l.unit || 'đv'), a = lineAmt(l, C);
+      const v = rule.scope === 'line' ? a : (q > 0 ? a / q : a);   // USD: chừa 2% cho chênh lệch tỷ giá khi quy đổi
+      if (v > rule.limit * (C === 'USD' ? 1.02 : 1.0001)) out.push({ block: rule.block, row: l.row, short: rule.name + ' ' + shortAmt(v, C) + per,
+        text: 'Dòng ' + l.row + ' · ' + rule.name + who + ': ' + curTxt(v, C) + per + ', định mức ' + curTxt(rule.limit, C) + per + pct(v) });
+    });
+  });
+  return out;
+}
+function rulesReq() { const r = CFG.rules; return { action: 'read', backend: r.backend, range: q(r.tab) + '!A2:L300' }; }
+function ranksReq() { const r = CFG.rules; return { action: 'read', backend: r.backend, range: q(r.rankTab) + '!A2:C300' }; }
+const rowsOf = (v, n) => (v || []).map(r => { r = r.slice(0, n).map(x => String(x == null ? '' : x)); while (r.length < n) r.push(''); return r; }).filter(r => r.some(Boolean));
+async function getRules() {                       // cho màn hình sửa định mức
+  const res = await gw('batch', { requests: [rulesReq(), ranksReq(), { action: 'backends' }] });
+  if (!res[0].ok) throw new Error(res[0].error);
+  if (res[2].ok) BACKENDS = res[2].data;
+  RULES = parseRules(res[0].data); RANKS = res[1].ok ? parseRanks(res[1].data) : {};
+  return { rows: rowsOf(res[0].data, 12), ranks: res[1].ok ? rowsOf(res[1].data, 3) : null, rankError: res[1].ok ? '' : res[1].error, sheet: rulesSheetLink() };
+}
+function rulesSheetLink() { const b = BACKENDS.find(x => x.key === CFG.rules.backend); return b && b.spreadsheetId ? 'https://docs.google.com/spreadsheets/d/' + b.spreadsheetId + '/edit' : ''; }
+function padRows(rows, old, w) { const n = Math.max(rows.length, old || 0, 1), v = []; for (let i = 0; i < n; i++) v.push(rows[i] || new Array(w).fill('')); return v; }
+async function saveRules(rows, oldCount, ranks, oldRanks) {
+  rows = rows.map(r => r.slice(0, 12).map((x, i) => i === 7 ? (money(x) || '') : String(x == null ? '' : x).trim())).filter(r => r[0]);
+  const bad = rows.find(r => !r[7]);
+  if (bad) throw new Error('Định mức "' + bad[0] + '" chưa có Hạn mức.');
+  const R = CFG.rules, v = padRows(rows, oldCount, 12), reqs = [{ action: 'put', backend: R.backend, range: q(R.tab) + '!A2:L' + (v.length + 1), values: v }];
+  if (ranks) {
+    ranks = ranks.map(r => r.slice(0, 3).map(x => String(x == null ? '' : x).trim())).filter(r => r[0] || r[1]);
+    const w = padRows(ranks, oldRanks, 3);
+    reqs.push({ action: 'put', backend: R.backend, range: q(R.rankTab) + '!A2:C' + (w.length + 1), values: w });
+  }
+  const res = await gw('batch', { requests: reqs });
+  res.forEach((r, i) => { if (!r.ok) throw new Error((i ? 'Chức danh: ' : 'Định mức: ') + r.error); });
+  RULES = parseRules(rows); if (ranks) RANKS = parseRanks(ranks);
+  return rows.length;
 }
 function expenseRead(backend, f, info) {
   info = Object.assign({}, info, { gid: f.gid });
@@ -546,12 +660,14 @@ async function getInbox() {
     pending: [], recent: [], errors: [] };
   let keys = expenseKeys();
   const run = async (expKeys, withBase) => {
-    const reqs = withBase ? [{ action: 'backends' }, sampleInboxReq(), tripFindReq()] : [];
+    const reqs = withBase ? [{ action: 'backends' }, rulesReq(), ranksReq(), sampleInboxReq(), tripFindReq()] : [];
     const res = await gw('batch', { requests: reqs.concat(expKeys.map(expenseInboxReq)) });
     let i = 0;
     if (withBase) {
       if (res[0].ok) BACKENDS = res[0].data;
-      i = 1;
+      if (res[1].ok) RULES = parseRules(res[1].data); else out.errors.push('Định mức chi phí: ' + res[1].error);
+      if (res[2].ok) RANKS = parseRanks(res[2].data);
+      i = 3;
       [['sample', sampleRead], ['trip', tripRead]].forEach(([key, fn]) => {
         const r0 = res[i++], src = out.sources.find(x => x.key === key);
         try { if (!r0.ok) throw new Error(r0.error); const r = fn(r0.data); out.pending.push(...r.pending); out.recent.push(...r.recent); if (r.info) src.info = r.info; }

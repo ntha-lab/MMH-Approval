@@ -31,6 +31,16 @@ Khi bấm **Duyệt / Từ chối**, app làm giống các script gốc: đọc 
 - Hàng mẫu: ghi AB (`Approved by Director`/`Rejected by Director`) cho mọi dòng cùng No; từ chối ghi lý do vào AD;
   email To PIC + HOD, CC kho.
 
+## Định mức chi phí (nút 📏 Định mức)
+App so từng dòng chi phí chờ duyệt với **Quy định phí công tác MMH-002** (sửa đổi 01/11/2024) và **cảnh báo** khi vượt
+(nhãn ⚠ trên dòng, khung vàng khi mở chi tiết, nút lọc "⚠ Vượt định mức", hỏi lại trước khi duyệt). App không tự từ chối.
+
+- Bảng định mức nằm trong Sheet **MMH Approval Rules - Định mức chi phí** (backend `approval-rules` trong MMH-BACK-END):
+  tab `Dinh muc` (mỗi dòng 1 định mức) và tab `Chuc danh` (PIC → Giám đốc / Trưởng phòng / Nhân viên; chưa có tên = Nhân viên).
+- Sửa ngay trong app (📏 Định mức → sửa → **Lưu**) hoặc sửa thẳng trên Sheet.
+- Chỉ so **đơn giá** khi dòng ghi theo ngày/đêm (vd `4 day × 500.000`); dòng ghi "1 lần" cho cả chuyến không bị so.
+- Công tác nước ngoài so theo USD (cột quy đổi USD – AP của file chi phí), chừa 2% chênh lệch tỷ giá.
+
 ## Mã nguồn
 ```
 app/index.html          giao diện
