@@ -110,7 +110,8 @@ async function tripRows() {
 function tripItem(r, rowNo, gid) {
   const c = CFG.trip.col, v = k => cell(r, c[k]);
   return {
-    source: 'trip', id: String(rowNo),
+    source: 'trip', id: String(rowNo), no: v('NO'), amount: money(v('TOTAL_COST')),
+    dest: v('DEST'), start: v('START'), finish: v('FINISH'), days: v('DAYS'), purpose: v('PURPOSE'),
     title: (v('DEST') || '(chưa ghi điểm đến)') + ' · ' + v('START') + ' → ' + v('FINISH'),
     pic: v('PIC'), when: v('MONTH'), status: v('STATUS'), comment: v('COMMENT'),
     fields: [['No.', v('NO')], ['Số ngày', v('DAYS')], ['Đi cùng', v('CO')], ['Mục đích', v('PURPOSE')],
@@ -199,7 +200,7 @@ async function sampleGroups() {
 }
 function sampleItem(g, gid) {
   return {
-    source: 'sample', id: g.no, title: 'No ' + g.no + ' · ' + (g.customers.join(', ') || 'N/A'),
+    source: 'sample', id: g.no, no: g.no, amount: g.total, customers: g.customers, purpose: g.purpose, lineCount: g.lines.length, title: 'No ' + g.no + ' · ' + (g.customers.join(', ') || 'N/A'),
     pic: g.pic, when: g.month, status: g.status, comment: g.dirComment || g.mgrComment,
     fields: [['Mục đích', g.purpose], ['Loại', g.purposeType], ['Đối tác', g.partner], ['Số dòng hàng', String(g.lines.length)],
       ['Thành tiền', g.total ? Math.round(g.total).toLocaleString('vi-VN') + ' ₫' : '']].filter(f => f[1] !== ''),
