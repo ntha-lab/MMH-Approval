@@ -83,7 +83,7 @@ header{background:var(--navy);color:#fff;padding-top:env(safe-area-inset-top,0px
 .chip button{border:0;background:none;cursor:pointer;font-size:15px;line-height:1;color:#174ea6}
 
 /* table */
-.tbl{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.tbl{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow-x:auto}
 table.grid{width:100%;border-collapse:collapse}
 .grid>thead>tr>th{position:sticky;top:0;background:var(--soft);font-size:12px;color:var(--mute);font-weight:600;text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap;z-index:1}
 .grid>tbody>tr>td{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -91,7 +91,12 @@ table.grid{width:100%;border-collapse:collapse}
 .grid>tbody>tr.r:hover>td{background:#fafbfd}
 .grid>tbody>tr.r.chk>td{background:var(--sel)}
 .grid>tbody>tr.det>td{background:var(--soft);padding:0 16px 16px 56px}
-.grid td.no{font-weight:700;max-width:170px;overflow-wrap:anywhere;font-size:13.5px}
+.grid td.no{min-width:132px;max-width:170px;overflow-wrap:normal;word-break:normal}
+.grid td.no .dn{font-weight:700;font-size:14px;line-height:1.3;margin-top:6px}
+.grid td.pm{white-space:nowrap}
+.grid td.pm .note{margin-top:4px}
+.grid>tbody>tr.det>td{padding-left:16px!important}
+.grid td.no small{display:block;font-weight:500;color:var(--mute);font-size:12px}
 .grid .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .cb{width:20px;height:20px;accent-color:var(--acc);cursor:pointer;margin:0}
 .type{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;border-radius:7px;padding:3px 8px;white-space:nowrap}
@@ -284,20 +289,26 @@ function content(x){
   if(x.source==='trip')return '<div class="ttl">'+esc(x.dest||'—')+' · '+esc(x.start)+' → '+esc(x.finish)+'</div><div class="sub">'+esc(x.purpose||'')+'</div>';
   return '<div class="ttl">'+esc((x.customers||[]).join(', ')||'N/A')+'</div><div class="sub">'+esc(x.purpose||'')+(x.lineCount?' · '+x.lineCount+' mặt hàng':'')+'</div>';
 }
-function chips(x){if(!x.chips||!x.chips.length)return '';return '<div class="chips">'+x.chips.map(function(c){return '<span'+(c[0]==='💳'?' class="pay"':'')+'>'+c[0]+' '+esc(c[1])+'</span>';}).join('')+'</div>';}
+function noHtml(no){ // PO/Thuong-3-20261121 → "PO/Thuong-3" + dòng nhỏ "21/11/2026"
+  var t=String(no||''),m=t.match(/^(.*?)-(\d{4})(\d{2})(\d{2})$/);
+  if(m)return esc(m[1]).replace(/([\/-])/g,'$1<wbr>')+'<small>'+m[4]+'/'+m[3]+'/'+m[2]+'</small>';
+  return esc(t).replace(/([\/-])/g,'$1<wbr>');
+}
+function tidy(t){return String(t).replace(/\s*-\s*/g,'-').replace(/\s*\/\s*/g,' / ');}
+function chips(x){if(!x.chips||!x.chips.length)return '';return '<div class="chips">'+x.chips.map(function(c){return '<span'+(c[0]==='💳'?' class="pay"':'')+'>'+c[0]+' '+esc(c[0]==='💳'?tidy(c[1]):c[1])+'</span>';}).join('')+'</div>';}
 function table(L){
   if(!L.length)return empty();
   var pend=VIEW==='pending',all=pend&&L.every(function(x){return SEL[keyOf(x)];});
   var h='<table class="grid"><thead><tr>'+(pend?'<th style="width:44px"><input type="checkbox" class="cb" '+(all?'checked':'')+' onclick="selAll(this.checked)" aria-label="Chọn tất cả"></th>':'')
-    +'<th>Loại</th><th>Số</th><th>Nội dung</th><th>PIC</th><th>Tháng</th><th class="num">Giá trị</th><th>Trạng thái</th>'+(pend?'<th style="text-align:right">Duyệt nhanh</th>':'')+'</tr></thead><tbody>';
+    +'<th>Chứng từ</th><th>Nội dung</th><th>PIC · Tháng</th><th class="num">Giá trị · Trạng thái</th>'+(pend?'<th style="text-align:right">Duyệt</th>':'')+'</tr></thead><tbody>';
   L.forEach(function(x,i){
     var k=keyOf(x),c=SEL[k]?' chk':'';
     h+='<tr class="r'+c+'" onclick="toggleOpen(\''+k+'\',event)">'+(pend?'<td><input type="checkbox" class="cb" '+(SEL[k]?'checked':'')+' onclick="sel(\''+k+'\',this.checked,event)" aria-label="Chọn"></td>':'')
-      +'<td>'+typeTag(x)+'</td><td class="no">'+esc(x.no||'')+'</td><td>'+content(x)+'</td>'
-      +'<td><span class="av"><i style="background:'+col(x.pic)+'">'+esc(ini(x.pic))+'</i>'+esc(x.pic)+'</span></td>'
-      +'<td style="white-space:nowrap">'+(x.whenLabel?'<span class="note">'+esc(x.whenLabel)+'</span><br>':'')+esc(x.when)+'</td><td class="num">'+(amt(x)||'<span class="note">—</span>')+'</td><td>'+status(x)+'</td>'
+      +'<td class="no">'+typeTag(x)+'<div class="dn">'+noHtml(x.no)+'</div></td><td>'+content(x)+'</td>'
+      +'<td class="pm"><span class="av"><i style="background:'+col(x.pic)+'">'+esc(ini(x.pic))+'</i>'+esc(x.pic)+'</span><div class="note">'+(x.whenLabel?esc(x.whenLabel)+' ':'Tháng ')+esc(x.when)+'</div></td>'
+      +'<td class="num">'+(amt(x)?'<b>'+esc(amt(x))+'</b>':'<span class="note">—</span>')+'<div style="margin-top:6px">'+status(x)+'</div></td>'
       +(pend?'<td><div class="ra"><button class="mini a" title="Duyệt" onclick="one(\''+k+'\',\'approve\',event)">✓</button><button class="mini x" title="Từ chối" onclick="one(\''+k+'\',\'reject\',event)">✕</button></div></td>':'')+'</tr>';
-    if(OPEN[k])h+='<tr class="det"><td colspan="'+(pend?9:7)+'">'+detail(x)+'</td></tr>';
+    if(OPEN[k])h+='<tr class="det"><td colspan="'+(pend?6:4)+'">'+detail(x)+'</td></tr>';
   });
   return h+'</tbody></table>';
 }
