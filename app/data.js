@@ -102,10 +102,10 @@ function mailTable(rows) {
 }
 
 // ---------------- CÔNG TÁC ----------------
-async function tripRows() {
-  const s = CFG.trip, t = await tabInfo(s.id, undefined, s.tab);
-  const rows = await readRange(s.id, q(t.title) + '!A' + s.first + ':' + s.last);
-  return { t, rows };
+function tripFindReq() {
+  const s = CFG.trip, c = s.col;
+  return { action: 'find', backend: s.backend, tab: s.tab, firstRow: s.first, lastCol: s.last, nonEmpty: [c.NO, c.PIC],
+    sets: [{ name: 'pending', col: c.STATUS, values: [''] }, { name: 'recent', col: c.STATUS, values: ['approved', 'rejected'], last: 15 }] };
 }
 function tripItem(r, rowNo, gid) {
   const c = CFG.trip.col, v = k => cell(r, c[k]);
@@ -120,21 +120,17 @@ function tripItem(r, rowNo, gid) {
     link: sheetLink(CFG.trip.id, gid, rowNo)
   };
 }
-async function tripRead() {
-  const s = CFG.trip, c = s.col, { t, rows } = await tripRows();
-  const pending = [], decided = []; let stale = 0;
+function tripRead(f) {
+  const s = CFG.trip, c = s.col;
+  tabCache[s.id + '|' + s.tab] = { title: f.title, gid: f.gid };
+  const pending = []; let stale = 0;
   const cutoff = Date.now() - 90 * 864e5;
-  rows.forEach((r, i) => {
-    const rowNo = s.first + i;
-    if (!cell(r, c.NO) || !cell(r, c.PIC)) return;
-    const st = normStatus(cell(r, c.STATUS));
-    if (!st) {
-      const d = parseDMY(cell(r, c.START));
-      if (d && d.getTime() < cutoff) { stale++; return; }
-      pending.push(tripItem(r, rowNo, t.gid));
-    } else if (st === 'approved' || st === 'rejected') decided.push(tripItem(r, rowNo, t.gid));
+  f.sets.pending.forEach(x => {
+    const d = parseDMY(cell(x.v, c.START));
+    if (d && d.getTime() < cutoff) { stale++; return; }
+    pending.push(tripItem(x.v, x._row, f.gid));
   });
-  return { pending: pending.reverse(), recent: decided.slice(-15).reverse(),
+  return { pending: pending.reverse(), recent: f.sets.recent.map(x => tripItem(x.v, x._row, f.gid)).reverse(),
     info: stale ? stale + ' chuyến cũ (>90 ngày) chưa có trạng thái, không hiện ở đây' : '' };
 }
 async function tripDecide(rowId, action, comment) {
@@ -177,26 +173,28 @@ async function tripDecide(rowId, action, comment) {
 }
 
 // ---------------- HÀNG MẪU ----------------
-async function sampleGroups() {
-  const s = CFG.sample, c = s.col, t = await tabInfo(s.id, s.gid);
-  const rows = await readRange(s.id, q(t.title) + '!A' + s.first + ':' + s.last);
-  const map = {}, order = [];
-  rows.forEach((r, i) => {
-    const no = cell(r, c.NO); if (!no) return;
+function sampleFindReq(sets) {
+  const s = CFG.sample, c = s.col;
+  return { action: 'find', backend: s.backend, tab: s.gid, firstRow: s.first, lastCol: s.last, nonEmpty: [c.NO], sets };
+}
+function groupRows(list) {
+  const c = CFG.sample.col, map = {}, order = [];
+  list.forEach(x => {
+    const r = x.v, no = cell(r, c.NO); if (!no) return;
     if (!map[no]) {
       map[no] = { no, rows: [], status: cell(r, c.STATUS), pic: cell(r, c.PIC), month: cell(r, c.MONTH), purpose: cell(r, c.PURPOSE),
         purposeType: cell(r, c.PURPOSE_TYPE), partner: cell(r, c.PARTNER), customers: [], dirComment: '', mgrComment: '', total: 0, lines: [] };
       order.push(no);
     }
     const g = map[no], cust = cell(r, c.CUSTOMER);
-    g.rows.push({ row: s.first + i, status: cell(r, c.STATUS) });
+    g.rows.push({ row: x._row, status: cell(r, c.STATUS) });
     if (cust && !g.customers.includes(cust)) g.customers.push(cust);
     if (cell(r, c.DIR_COMMENT)) g.dirComment = cell(r, c.DIR_COMMENT);
     if (cell(r, c.MGR_COMMENT)) g.mgrComment = cell(r, c.MGR_COMMENT);
     const m = money(cell(r, c.TOTAL)); g.total += m;
     g.lines.push({ type: cell(r, c.TYPE), material: cell(r, c.MATERIAL), qty: cell(r, c.QTY), unit: cell(r, c.UNIT).replace('#REF!', ''), money: m });
   });
-  return { t, order, map };
+  return { order, map };
 }
 function sampleItem(g, gid) {
   return {
@@ -208,20 +206,25 @@ function sampleItem(g, gid) {
   };
 }
 const isHodApproved = v => { const s = normStatus(v); return s === normStatus(CFG.sample.status.HOD_APPROVED) || s.indexOf('approved by hod') === 0; };
-async function sampleRead() {
-  const st = CFG.sample.status, gs = await sampleGroups();
-  const pending = [], recent = []; let waitingHod = 0;
-  gs.order.forEach(no => {
-    const g = gs.map[no], s = normStatus(g.status);
-    if (isHodApproved(g.status)) pending.push(sampleItem(g, gs.t.gid));
-    else if (s === normStatus(st.SENT)) waitingHod++;
-    else if (s === normStatus(st.DIR_APPROVED) || s === normStatus(st.DIR_REJECTED)) recent.push(no);
-  });
-  return { pending, recent: recent.slice(-15).reverse().map(no => sampleItem(gs.map[no], gs.t.gid)),
+function sampleInboxReq() {
+  const c = CFG.sample.col, st = CFG.sample.status;
+  return sampleFindReq([{ name: 'pending', col: c.STATUS, values: [st.HOD_APPROVED], prefix: ['approved by hod'] },
+    { name: 'recent', col: c.STATUS, values: [st.DIR_APPROVED, st.DIR_REJECTED], last: 300 }]);
+}
+function sampleRead(f) {
+  const st = CFG.sample.status;
+  tabCache[CFG.sample.id + '|' + CFG.sample.gid] = { title: f.title, gid: f.gid };
+  const P = groupRows(f.sets.pending), R = groupRows(f.sets.recent);
+  const waitingHod = f.counts[normStatus(st.SENT)] || 0;
+  return { pending: P.order.map(no => sampleItem(P.map[no], f.gid)),
+    recent: R.order.slice(-15).reverse().map(no => sampleItem(R.map[no], f.gid)),
     info: waitingHod ? waitingHod + ' đề xuất đang chờ HOD duyệt cấp 1' : '' };
 }
 async function sampleDecide(no, action, comment) {
-  const s = CFG.sample, c = s.col, st = s.status, gs = await sampleGroups(), g = gs.map[String(no).trim()];
+  const s = CFG.sample, c = s.col, st = s.status;
+  const f = await gw('find', sampleFindReq([{ name: 'no', col: c.NO, values: [String(no).trim()] }]));
+  const gs = groupRows(f.sets.no); gs.t = { title: f.title, gid: f.gid };
+  const g = gs.map[String(no).trim()];
   if (!g) throw new Error('Không tìm thấy đề xuất No ' + no + '.');
   const valid = g.rows.filter(x => isHodApproved(x.status));
   if (!valid.length) return { message: 'No ' + no + ' đã được xử lý trước đó (' + g.status + ').' };
@@ -255,19 +258,23 @@ async function sampleDecide(no, action, comment) {
 // ---------------- API cho giao diện ----------------
 CFG.trip && (BACKEND_OF[CFG.trip.id] = CFG.trip.backend);
 CFG.sample && (BACKEND_OF[CFG.sample.id] = CFG.sample.backend);
-const READERS = { trip: tripRead, sample: sampleRead };
 const DECIDERS = { trip: tripDecide, sample: sampleDecide };
 
 async function getInbox() {
-  const out = { user: Auth.email, canApprove: true, sources: [], pending: [], recent: [], errors: [] };
-  await Promise.all(Object.keys(READERS).map(async key => {
-    const src = { key, label: CFG[key].label }; out.sources.push(src);
-    try { const r = await READERS[key](); out.pending.push(...r.pending); out.recent.push(...r.recent); if (r.info) src.info = r.info; }
-    catch (e) { out.errors.push(CFG[key].label + ': ' + e.message); }
-  }));
-  out.sources.sort((a, b) => a.key < b.key ? 1 : -1);
+  const out = { user: Auth.email, canApprove: true, sources: [{ key: 'sample', label: CFG.sample.label }, { key: 'trip', label: CFG.trip.label }],
+    pending: [], recent: [], errors: [] };
+  const res = await gw('batch', { requests: [sampleInboxReq(), tripFindReq()] });
+  [['sample', sampleRead], ['trip', tripRead]].forEach(([key, fn], i) => {
+    const src = out.sources.find(x => x.key === key);
+    try {
+      if (!res[i].ok) throw new Error(res[i].error);
+      const r = fn(res[i].data); out.pending.push(...r.pending); out.recent.push(...r.recent); if (r.info) src.info = r.info;
+    } catch (e) { out.errors.push(CFG[key].label + ': ' + e.message); }
+  });
+  try { localStorage.setItem('mmh_inbox', JSON.stringify(Object.assign({ at: Date.now() }, out))); } catch (e) {}
   return out;
 }
+function cachedInbox() { try { return JSON.parse(localStorage.getItem('mmh_inbox') || 'null'); } catch (e) { return null; } }
 let busy = false;
 async function decide(source, id, action, comment) {
   if (action === 'reject' && !comment) throw new Error('Cần ghi lý do khi từ chối.');

@@ -36,6 +36,11 @@ header{background:var(--navy);color:#fff;padding-top:env(safe-area-inset-top,0px
 .hd .sp{flex:1}
 .ibtn{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);color:#fff;border-radius:9px;height:36px;padding:0 12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .ibtn:hover{background:rgba(255,255,255,.16)}
+.sync{font-size:12.5px;color:#9fb0c6;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.sync.on{color:#ffd27a}
+.sync .dot{width:8px;height:8px;border-radius:50%;background:#ffd27a;animation:pl 1s infinite alternate}
+@keyframes pl{to{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.sync .dot{animation:none}}
 .who{font-size:13px;color:#c9d5e4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* KPI + matrix */
@@ -161,7 +166,7 @@ a.lk{color:var(--acc);font-size:13px;font-weight:600;text-decoration:none}
   <div class="logo">M</div>
   <div class="brand"><b>MMH Approval</b><small>Phê duyệt Công tác · Hàng mẫu</small></div>
   <div class="sp"></div>
-  <span class="who" id="who"></span>
+  <span class="sync" id="sync"></span><span class="who" id="who"></span>
   <button class="ibtn" onclick="load()" title="Làm mới">↻<span class="hide-s"> Làm mới</span></button>
   <button class="ibtn" onclick="setup()" title="Cài đặt">⚙</button>
 </div></header>
@@ -171,7 +176,7 @@ a.lk{color:var(--acc);font-size:13px;font-weight:600;text-decoration:none}
 <div id="toast"></div>
 
 <script>
-var DATA=null, VIEW='pending', SRC='all', PIC='', Q='', SEL={}, OPEN={}, RUNNING=false;
+var DATA=null, STALE=false, VIEW='pending', SRC='all', PIC='', Q='', SEL={}, OPEN={}, RUNNING=false;
 var COLORS=['#1f6feb','#d97706','#0b8a7c','#6d4bd8','#db2777','#0891b2','#65a30d','#9333ea','#dc2626','#475569'];
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function vnd(n){return n?Math.round(n).toLocaleString('vi-VN')+' ₫':'';}
@@ -195,12 +200,17 @@ function saveSetup(e){e.preventDefault();store('mmh_api',document.getElementById
 /* ---------- load ---------- */
 function load(){
   if(!apiUrl()||!store('mmh_key')){setup();return;}
+  if(!DATA){var c=cachedInbox();if(c&&c.pending){DATA=c;STALE=true;render();}}
   if(!DATA)document.getElementById('main').innerHTML='<div class="loading">Đang đọc dữ liệu từ các file Google Sheet…</div>';
+  STALE=true;sync();
   getInbox().then(function(d){
     if(d.errors.length&&!d.pending.length&&!d.recent.length&&/mã truy cập|APP_KEY/i.test(d.errors.join(' ')))throw new Error(d.errors[0]);
-    DATA=d;SEL={};render();
-  }).catch(function(e){var m=e.message||String(e);if(/mã truy cập|APP_KEY|fetch|JSON/i.test(m))setup('Không kết nối được: '+m);else toast(m,true);});
+    var keep=SEL;DATA=d;STALE=false;SEL={};d.pending.forEach(function(x){if(keep[keyOf(x)])SEL[keyOf(x)]=1;});render();
+  }).catch(function(e){STALE=false;sync();var m=e.message||String(e);if(/mã truy cập|APP_KEY|fetch|JSON/i.test(m))setup('Không kết nối được: '+m);else toast(m,true);});
 }
+function sync(){var w=document.getElementById('sync');if(!w)return;
+  if(STALE){w.innerHTML='<span class="dot"></span>Đang cập nhật…';w.className='sync on';}
+  else{var t=DATA&&DATA.at?new Date(DATA.at):new Date();w.textContent='Cập nhật '+('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2);w.className='sync';}}
 
 /* ---------- derived ---------- */
 function base(){return VIEW==='pending'?DATA.pending:DATA.recent;}
@@ -230,7 +240,7 @@ function render(){
   h+='<div class="tbl">'+table(L)+'</div><div class="cards">'+cards(L)+'</div><div class="spacer"></div>';
   if(DATA.errors.length)toast(DATA.errors.join('\n'),true);
   document.getElementById('main').innerHTML=h;
-  bulkBar();
+  bulkBar();sync();
 }
 function oldest(P){var m=P.map(function(x){return x.when;}).filter(Boolean).sort();return m[0]||'—';}
 function matrix(P){
@@ -313,6 +323,7 @@ function bulkBar(){
 }
 function one(k,action,e){e.stopPropagation();SEL={};SEL[k]=1;renderList();if(action==='approve')bulk('approve');else{toast('Nhập lý do vào ô "Ghi chú chung" rồi bấm Từ chối.');var i=document.getElementById('bc');i&&i.focus();}}
 function bulk(action){
+  if(STALE){toast('Đang cập nhật dữ liệu mới nhất, đợi vài giây rồi duyệt.',true);return;}
   var C=chosen(),note=(document.getElementById('bc')||{}).value||'';note=note.trim();
   if(!C.length)return;
   if(action==='reject'&&!note){toast('Cần ghi lý do vào ô "Ghi chú chung" trước khi Từ chối.',true);return;}
