@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#16181b;--mute:#5b6168;--line:#dfe2e6;--ok:#1a7f37;--okbg:#dafbe1;--bad:#c8371e;--badbg:#ffe9e4;--acc:#0b57d0;--trip:#7a4cc2;--sample:#0a7d74}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",Roboto,Arial,sans-serif}
+header{background:#16181b;color:#fff;padding:14px max(4vw,16px)}
+header .row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;max-width:1000px;margin:0 auto}
+header h1{font-size:20px;margin:0}
+header small{color:#b9bec5}
+main{max-width:1000px;margin:0 auto;padding:16px max(4vw,16px) 40px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.tab{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:7px 14px;cursor:pointer;font:inherit}
+.tab.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tab b{margin-left:4px}
+.info{font-size:13px;color:var(--mute);margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:12px}
+.top{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.tag{font-size:12px;font-weight:700;color:#fff;border-radius:6px;padding:2px 8px;white-space:nowrap}
+.tag.trip{background:var(--trip)}.tag.sample{background:var(--sample)}
+.ttl{font-weight:700;font-size:16px;margin:4px 0 2px;overflow-wrap:anywhere}
+.meta{font-size:13px;color:var(--mute)}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin:10px 0 0;font-size:14px}
+dt{color:var(--mute)}dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+details{margin-top:8px;font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:13px;margin-top:6px}
+td,th{border-bottom:1px solid var(--line);padding:5px 6px;text-align:left}
+.scroll{overflow-x:auto}
+textarea{width:100%;font:inherit;border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:10px;min-height:42px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center}
+button.a{font:inherit;font-weight:700;border:0;border-radius:8px;padding:9px 18px;cursor:pointer}
+.ap{background:var(--ok);color:#fff}.rj{background:var(--badbg);color:var(--bad)}
+button:disabled{opacity:.5;cursor:wait}
+a.lk{font-size:13px;color:var(--acc)}
+.st{font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px}
+.st.okk{background:var(--okbg);color:var(--ok)}.st.no{background:var(--badbg);color:var(--bad)}
+.msg{border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:14px;white-space:pre-wrap}
+.msg.ok{background:var(--okbg)}.msg.err{background:var(--badbg);color:var(--bad)}
+.empty{text-align:center;color:var(--mute);padding:40px 10px}
+.refresh{background:transparent;color:#fff;border:1px solid #555;border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}
+</style>
+</head>
+<body>
+<header><div class="row"><div><h1>MMH Approval</h1><small id="who">Đang tải…</small></div><button class="refresh" onclick="load()">↻ Làm mới</button></div></header>
+<main>
+  <div id="msg"></div>
+  <div class="tabs" id="tabs"></div>
+  <div id="infos"></div>
+  <div id="list"><div class="empty">Đang tải dữ liệu từ các file Google Sheet…</div></div>
+</main>
+<script>
+var DATA = null, VIEW = 'pending', FILTER = 'all', CUR = [];
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function show(m,cls){document.getElementById('msg').innerHTML=m?'<div class="msg '+cls+'">'+esc(m)+'</div>':'';}
+function load(){
+  document.getElementById('list').innerHTML='<div class="empty">Đang tải…</div>';
+  google.script.run.withSuccessHandler(function(d){DATA=d;render();}).withFailureHandler(function(e){
+    document.getElementById('list').innerHTML='';show(e.message||String(e),'err');}).getInbox();
+}
+function items(){
+  var arr = VIEW==='pending'?DATA.pending:DATA.recent;
+  return arr.filter(function(x){return FILTER==='all'||x.source===FILTER;});
+}
+function render(){
+  document.getElementById('who').textContent='Đăng nhập: '+DATA.user;
+  var cnt=function(src){return DATA.pending.filter(function(x){return src==='all'||x.source===src;}).length;};
+  var t='<button class="tab '+(VIEW==='pending'&&FILTER==='all'?'on':'')+'" onclick="go(\'pending\',\'all\')">Chờ tôi duyệt<b>'+cnt('all')+'</b></button>';
+  DATA.sources.forEach(function(s){t+='<button class="tab '+(VIEW==='pending'&&FILTER===s.key?'on':'')+'" onclick="go(\'pending\',\''+s.key+'\')">'+esc(s.label)+'<b>'+cnt(s.key)+'</b></button>';});
+  t+='<button class="tab '+(VIEW==='recent'?'on':'')+'" onclick="go(\'recent\',\'all\')">Đã xử lý gần đây</button>';
+  document.getElementById('tabs').innerHTML=t;
+  var inf=DATA.sources.filter(function(s){return s.info;}).map(function(s){return esc(s.label)+': '+esc(s.info);});
+  inf=inf.concat(DATA.errors.map(function(e){return '⚠ '+esc(e);}));
+  document.getElementById('infos').innerHTML=inf.length?'<p class="info">'+inf.join('<br>')+'</p>':'';
+  var list=items();
+  if(!list.length){document.getElementById('list').innerHTML='<div class="empty">'+(VIEW==='pending'?'Không có gì đang chờ bạn duyệt 🎉':'Chưa có dữ liệu.')+'</div>';return;}
+  CUR=list;document.getElementById('list').innerHTML=list.map(card).join('');
+}
+function go(v,f){VIEW=v;FILTER=f;render();}
+function card(x,i){
+  var key=String(i), lab=x.source==='trip'?'Công tác':'Hàng mẫu';
+  var h='<div class="card" id="c_'+key+'"><div class="top"><div><span class="tag '+x.source+'">'+lab+'</span>'
+    +'<div class="ttl">'+esc(x.title)+'</div><div class="meta">PIC: <b>'+esc(x.pic)+'</b> · Tháng '+esc(x.when)+'</div></div>';
+  if(VIEW==='recent'){var ok=/approved/i.test(x.status);h+='<span class="st '+(ok?'okk':'no')+'">'+esc(x.status)+'</span>';}
+  h+='</div>';
+  if(x.fields&&x.fields.length)h+='<dl>'+x.fields.map(function(f){return '<dt>'+esc(f[0])+'</dt><dd>'+esc(f[1])+'</dd>';}).join('')+'</dl>';
+  if(x.lines&&x.lines.length)h+='<details><summary>Xem '+x.lines.length+' dòng hàng</summary><div class="scroll"><table><tr><th>Loại</th><th>Hàng</th><th>SL</th><th>Thành tiền</th></tr>'
+    +x.lines.map(function(l){return '<tr><td>'+esc(l.type)+'</td><td>'+esc(l.material)+'</td><td>'+esc(l.qty)+' '+esc(l.unit)+'</td><td>'+(l.money?Math.round(l.money).toLocaleString('vi-VN'):'')+'</td></tr>';}).join('')+'</table></div></details>';
+  if(VIEW==='recent'&&x.comment)h+='<p class="meta">Ghi chú: '+esc(x.comment)+'</p>';
+  if(VIEW==='pending'){
+    h+='<textarea id="t_'+key+'" placeholder="Ghi chú (bắt buộc nếu Từ chối)"></textarea><div class="acts">'
+      +'<button class="a ap" onclick="act('+i+',\'approve\')">✓ Duyệt</button>'
+      +'<button class="a rj" onclick="act('+i+',\'reject\')">✕ Từ chối</button>'
+      +'<a class="lk" href="'+esc(x.link)+'" target="_blank">Mở trong Google Sheet ↗</a></div>';
+  } else h+='<div class="acts"><a class="lk" href="'+esc(x.link)+'" target="_blank">Mở trong Google Sheet ↗</a></div>';
+  return h+'</div>';
+}
+function act(i,action){
+  var x=CUR[i],key=String(i);
+  var note=document.getElementById('t_'+key).value.trim();
+  if(action==='reject'&&!note){show('Cần ghi lý do vào ô ghi chú trước khi Từ chối.','err');return;}
+  var btns=document.querySelectorAll('#c_'+key+' button');btns.forEach(function(b){b.disabled=true;});
+  show('⏳ Đang ghi kết quả và gửi email…','ok');
+  google.script.run.withSuccessHandler(function(r){show(r.message,'ok');load();})
+    .withFailureHandler(function(e){show(e.message||String(e),'err');btns.forEach(function(b){b.disabled=false;});})
+    .decide(x.source,x.id,action,note);
+}
+load();
+</script>
+</body>
+</html>
