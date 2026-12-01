@@ -29,12 +29,11 @@ const CFG = {
     defaultBackends: ['expense-tuyen'],
     tab: 'Expense Approval',
     first: 7,
-    last: 'AP',
+    last: 'AQ',
     col: { MONTH: 'B', DATE: 'C', PIC: 'D', TYPE: 'E', DOCNO: 'G', DESC: 'H', QTY: 'I', UNIT: 'J', EST: 'L', CUR: 'M', REQ_DATE: 'N',
       EXP_TYPE: 'O', SUPPLIER: 'P', PAY_TYPE: 'Q', FOLDER: 'R', PROPOSE: 'AD', PIC_EMAIL: 'AE', HOD_EMAIL: 'AF', CC: 'AG',
-      HOD: 'AH', HOD_COMMENT: 'AI', APPROVED_AMT: 'AJ', DIR: 'AK', LOCK: 'AL', REQ_MONTH: 'AM', MGMT: 'AN', RATE: 'AO', USD: 'AP', EST_PRICE: 'K' },
-    // CONFIG.PIC_MAPPING.parentFolderId của script chi phí (thư mục cha để tạo thư mục chứng từ khi Director duyệt)
-    folders: {"manithailand":{"name":"Dao","folder":"1ejJPVIO7kOCY7PKVqQrZSg0OX1NWhV6T"},"manithailand2":{"name":"Somchai","folder":"1jgZbFfAy5rrKUov7bzH2De5v5sx0Nnle"},"manithailand1":{"name":"Sui","folder":"1jgZbFfAy5rrKUov7bzH2De5v5sx0Nnle"},"tt.tuyen":{"name":"Tuyen","folder":"1kLMNVtvq2njjdn1urudi9jT4h5XaUL03"},"nt.ha":{"name":"Nguyen Ha","folder":"1kLMNVtvq2njjdn1urudi9jT4h5XaUL03"},"marketing.mmh":{"name":"Thuong","folder":"1uS3cDPtLLHF2m2O1X-D4tGyHVCUjo0Lt"},"marketing.mmh2":{"name":"Trang","folder":"1e2o3Oz89McHjnbVXehHOWSdKykAaCTI5"},"marketing.mmh1":{"name":"Linh","folder":"1hjRKLCJRqM3yXgWzUtYdGrb-XvY-AXSx"},"mmh.product":{"name":"Giang","folder":"18bzPPU4N_jDLFDRf1cNMN-4rgv_-IuVy"},"mmh.admin":{"name":"Hau","folder":"18bzPPU4N_jDLFDRf1cNMN-4rgv_-IuVy"},"mmh.danang":{"name":"Vinh","folder":"1-yucOYhfEx6C8NJKcHBvMabluz_GDPKF"},"mmh.hanoi":{"name":"Minh Viet","folder":"1-yucOYhfEx6C8NJKcHBvMabluz_GDPKF"},"mmh.saigon":{"name":"Phuong","folder":"1-yucOYhfEx6C8NJKcHBvMabluz_GDPKF"},"mmh.hanoi2":{"name":"Viet Ha","folder":"1q_GN-bqhraCrUaX_nvjERuz56tRNYaYL"},"mmh.saigon2":{"name":"Khang","folder":"1q_GN-bqhraCrUaX_nvjERuz56tRNYaYL"},"vtt.hoa":{"name":"Hoa","folder":"1-Gpq_xjlMPtxvlVzjvuEf-VS1C2f7Rg-"},"mmh.hanoi1":{"name":"Ngoc","folder":"1-Gpq_xjlMPtxvlVzjvuEf-VS1C2f7Rg-"},"ntt.hang":{"name":"Hang","folder":"1VWlOCHBek5GKHjuXmYusBrItOcpRqHao"},"mmh.order":{"name":"Dam Viet","folder":"1VWlOCHBek5GKHjuXmYusBrItOcpRqHao"},"mmh.backoffice":{"name":"Dam Ha","folder":"1VWlOCHBek5GKHjuXmYusBrItOcpRqHao"}}
+      HOD: 'AH', HOD_COMMENT: 'AI', APPROVED_AMT: 'AJ', DIR: 'AK', LOCK: 'AL', REQ_MONTH: 'AM', MGMT: 'AN', RATE: 'AO', USD: 'AP', PARENT: 'AQ', EST_PRICE: 'K' },
+    // Bảng PIC / thư mục / kiểu quy trình của từng file: lấy qua cổng chung (action 'profiles'), không để trong app public
   },
   sample: {
     label: 'Hàng mẫu',
@@ -376,7 +375,7 @@ function expenseGroups(backend, list) {
     if (!map[doc]) { map[doc] = { backend, doc, rows: [], pic: cell(r, c.PIC), type: cell(r, c.TYPE), month: cell(r, c.MONTH), date: cell(r, c.DATE),
       picEmail: cell(r, c.PIC_EMAIL), hodEmail: cell(r, c.HOD_EMAIL), cc: cell(r, c.CC), status: cell(r, c.DIR), folder: cell(r, c.FOLDER),
       expType: cell(r, c.EXP_TYPE), payType: cell(r, c.PAY_TYPE), supplier: cell(r, c.SUPPLIER), reqDate: cell(r, c.REQ_DATE),
-      recMonth: cell(r, c.REQ_MONTH), mgmt: cell(r, c.MGMT), hodComment: cell(r, c.HOD_COMMENT), usd: 0, lines: [] }; order.push(doc); }
+      recMonth: cell(r, c.REQ_MONTH), mgmt: cell(r, c.MGMT), hodComment: cell(r, c.HOD_COMMENT), parent: cell(r, c.PARENT), usd: 0, lines: [] }; order.push(doc); }
     const g = map[doc];
     g.rows.push(x._row);
     g.usd += money(cell(r, c.USD));
@@ -460,24 +459,76 @@ function expenseRejectedHTML(g, link, comment) {
     + '<p style="margin:16px 0 0 0;"><a href="' + escH(link || '#') + '" style="color:#000000; text-decoration:underline;">Open Expense Management Sheet</a></p>'
     + '<div style="margin-top:20px; font-size:10pt;"><div><span style="font-weight:700;">Generated:</span> ' + new Date().toLocaleString() + '</div><div>This is an automated notification from the Expense Approval System.</div></div></div></body></html>';
 }
+let PROFILES = null;
+async function expenseProfiles() {
+  if (PROFILES) return PROFILES;
+  try { PROFILES = await gw('profiles'); } catch (e) { PROFILES = {}; }
+  return PROFILES;
+}
+function sameMail(a, b) { const k = e => String(e || '').toLowerCase().trim().split('@')[0]; return !!k(a) && k(a) === k(b); }
+function folderIdOf(v) { const m = String(v || '').match(/folders\/([A-Za-z0-9_-]{20,})/) || String(v || '').match(/^([A-Za-z0-9_-]{20,})$/); return m ? m[1] : ''; }
+function v7Mail(head, body, table, after, link) {
+  const n = nowVN();
+  return '<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body style="margin:0;padding:0;background:#ffffff;"><div style="max-width:960px;margin:0 auto;padding:20px;font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#000000;line-height:1.45;">'
+    + '<h2 style="margin:0 0 12px;font-size:14pt;font-weight:700;color:#000;">' + head + '</h2>' + body + table + after
+    + '<p style="margin:18px 0 0;"><a href="' + escH(link) + '" style="color:#1a73e8;text-decoration:underline;font-weight:600;">Open Expense Sheet</a></p>'
+    + '<p style="margin:22px 0 0;padding-top:10px;border-top:1px solid #e0e0e0;font-size:9pt;color:#666;">Automated notification from Expense Approval System | ' + n.date + ' ' + n.time + '</p></div></body></html>';
+}
+const V7TD = 'border:1px solid #d0d0d0;padding:6px;';
+function v7Table(cols, rows, foot) {
+  let h = '<table cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;margin:10px 0;font-size:10.5pt;"><thead><tr>'
+    + cols.map(c => '<th style="' + V7TD + 'background:#f2f2f2;text-align:' + (c[1] || 'left') + ';font-weight:700;">' + c[0] + '</th>').join('') + '</tr></thead><tbody>'
+    + rows.map(r => '<tr>' + r.map((v, i) => '<td style="' + V7TD + 'text-align:' + (cols[i][1] || 'left') + ';">' + v + '</td>').join('') + '</tr>').join('') + '</tbody>';
+  const pad = cols.length - foot.span - foot.cells.length;
+  h += '<tfoot><tr style="background:#f5f5f5;font-weight:700;"><td colspan="' + foot.span + '" style="' + V7TD + 'text-align:right;">' + foot.label + '</td>'
+    + foot.cells.map(c => '<td style="' + V7TD + 'text-align:right;">' + c + '</td>').join('') + (pad > 0 ? '<td colspan="' + pad + '" style="' + V7TD + '"></td>' : '') + '</tr></tfoot>';
+  return h + '</table>';
+}
+function v7Amt(n, cur) { return (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: (!cur || cur === 'VND') ? 0 : 2 }) + (cur ? ' ' + cur : ''); }
+function v7Tot(lines, f) { const t = curTotals(lines, f); const p = Object.keys(t).filter(k => t[k] > 0).map(k => v7Amt(t[k], k)); return p.length ? p.join(' + ') : '0'; }
+function v7Month(k) { k = String(k || ''); return k.length === 6 ? k.slice(0, 4) + '-' + k.slice(4) : k; }
+function v7List(title, list) { return '<div style="margin:14px 0 0;"><b>' + title + '</b><ul style="margin:6px 0 0;padding-left:18px;">' + list.map(i => '<li style="margin:3px 0;">' + i + '</li>').join('') + '</ul></div>'; }
+function v6oldApprovedHTML(g, link, director) {
+  const rows = g.lines.map((l, i) => '<tr style="background-color: ' + (i % 2 === 0 ? '#ffffff' : '#f8f9fa') + ';"><td style="border: 1px solid #dee2e6; padding: 8px; text-align: center;">' + l.row + '</td><td style="border: 1px solid #dee2e6; padding: 8px; text-align: center;">' + (i + 1)
+    + '</td><td style="border: 1px solid #dee2e6; padding: 8px;">' + escH(l.desc || 'No description') + '</td><td style="border: 1px solid #dee2e6; padding: 8px; text-align: center;">' + escH(l.qty || 'N/A') + '</td><td style="border: 1px solid #dee2e6; padding: 8px; text-align: center;">'
+    + escH(l.unit || 'N/A') + '</td><td style="border: 1px solid #dee2e6; padding: 8px; text-align: right;">' + expenseMoneyFmt(l.approved, l.cur) + '</td></tr>').join('');
+  return '<!DOCTYPE html><html><head><meta charset="UTF-8"><style>body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5; } .container { background-color: white; padding: 20px; border-radius: 8px; max-width: 900px; margin: 0 auto; } table { width: 100%; border-collapse: collapse; margin: 15px 0; } th, td { padding: 8px; border: 1px solid #dee2e6; text-align: left; font-size: 12px; } th { background-color: #2196F3; color: white; font-weight: bold; text-align: center; } .header { background-color: #e3f2fd; padding: 15px; border-radius: 6px; margin-bottom: 20px; } .button { display: inline-block; padding: 12px 24px; background-color: #2196F3; color: white; text-decoration: none; border-radius: 4px; margin: 10px 0; } .success-banner { background-color: #4CAF50; color: white; padding: 15px; text-align: center; font-weight: bold; margin-bottom: 20px; border-radius: 6px; }</style></head><body><div class="container">'
+    + '<div class="success-banner">✅ DIRECTOR APPROVED - EXPENSE REQUEST FINALIZED</div><h2 style="color: #1976d2;">Director Final Approval Notification</h2><p>Dear ' + escH(g.pic) + ',</p><p><strong>Great news!</strong> Your expense request has received final approval from the Director and is now ready for processing.</p>'
+    + '<div class="header"><strong>Document:</strong> ' + escH(g.type) + ' - ' + escH(g.doc) + '<br><strong>Approved by Director:</strong> ' + escH(director) + '<br><strong>Status:</strong> ✅ Final Approval Complete<br><strong>Next Step:</strong> Document processing by Accounting</div>'
+    + '<h3>Approved Items Details:</h3><table><thead><tr><th>Row</th><th>No</th><th>Name/Description</th><th>Qty</th><th>Unit</th><th>Approved Amount</th></tr></thead><tbody>' + rows + '</tbody><tfoot><tr style="background-color: #e3f2fd; font-weight: bold;"><td colspan="5" style="text-align: right;">Final Approved Total:</td><td style="text-align: right;">' + expenseTotalFmt(g.lines, 'approved') + '</td></tr></tfoot></table>'
+    + '<div style="background-color: #e8f5e8; padding: 15px; border-radius: 6px; margin: 20px 0;"><h4 style="color: #2e7d32; margin-top: 0;">📋 What Happens Next:</h4><ul style="margin-bottom: 0;"><li><strong>Document Submission:</strong> Please submit hard copies of all receipts/documents to Accounting</li><li><strong>Processing:</strong> Accounting will verify documents and process payment</li><li><strong>Payment:</strong> Approved amount will be processed according to company payment schedule</li><li><strong>Status Tracking:</strong> Monitor status in the expense management sheet</li></ul></div>'
+    + '<div style="text-align: center; margin: 20px 0;"><a href="' + escH(link) + '" class="button">View Details in Expense Sheet</a></div>'
+    + '<div style="background-color: #f8f9fa; padding: 15px; border-radius: 6px; margin-top: 20px; font-size: 12px; color: #6c757d;"><strong>Important Notes:</strong><ul style="margin: 5px 0;"><li>This is the final approval - no further approvals required</li><li>Please submit hard documents to Accounting within 3 business days</li><li>Keep this email for your records</li></ul><hr style="border: none; border-top: 1px solid #ddd; margin: 10px 0;"><strong>Director Final Approval</strong> | Generated by Expense Approval System v6.2 | ' + new Date().toISOString() + '</div></div></body></html>';
+}
 async function expenseDecide(id, action, comment) {
   const s = CFG.expense, c = s.col, i = id.indexOf('|'), backend = id.slice(0, i), doc = id.slice(i + 1);
   const info = (BACKENDS.find(b => b.key === backend) || { name: backend });
+  const prof = (await expenseProfiles())[backend] || { kind: 'v6', pics: {} }, kind = prof.kind || 'v6', pics = prof.pics || {};
   const f = await gw('find', expenseFindReq(backend, [{ name: 'doc', col: c.DOCNO, values: [doc], all: [{ col: c.PROPOSE, values: ['proposed'] }].concat(expenseCond()) }]));
   const G = expenseGroups(backend, f.sets.doc), g = G.map[doc];
   if (!g) return { message: doc + ': không còn khoản nào chờ Director duyệt (đã xử lý trước đó).' };
   const T = q(f.title), link = info.spreadsheetId ? sheetLink(info.spreadsheetId, f.gid) : '', notes = [];
-  // 1) GHI SHEET TRƯỚC
+  // Người nhận: v6 lấy cột AE/AF/AG; v7 ưu tiên PIC_MAPPING theo tên PIC (cột D), cột AE/AF/AG là dự phòng
+  const map = pics[g.pic] || Object.values(pics).find(m => sameMail(m.picEmail, g.picEmail)) || null;
+  const picMail = kind === 'v7' && map ? map.picEmail : g.picEmail;
+  const hodMail = kind === 'v7' && map ? map.hodEmail : g.hodEmail;
+  const ccMail = kind === 'v7' ? (map ? map.ccEmails : (g.cc || 'vtt.hoa@mani.inc; mmh.hanoi1@mani.inc')) : g.cc;
+  // 1) GHI SHEET TRƯỚC (giống handleDirectorApprove / handleDirectorReject / handleDirectorUpdate)
   if (action === 'approve') {
     await writeTo(backend, g.rows.map(r => ({ range: T + '!' + c.DIR + r, value: 'Approved' })));
-    // 2) Tạo thư mục chứng từ (processDirectorApprovedFolders): thư mục cha theo PIC, tên = Document No
-    if (!g.folder) {
+    // 2) Thư mục chứng từ: v6 tạo khi R trống; v7 luôn đảm bảo có (dùng lại nếu đã có); bản v6 cũ không tạo
+    const fm = await gw('formulas', { backend, range: T + '!' + c.FOLDER + g.rows[0] + ':' + c.FOLDER + g.rows[g.rows.length - 1] }).catch(() => []);
+    const existing = (fm.map(x => String(x[0] || '').match(/HYPERLINK\(\s*"([^"]+)"/i)).find(Boolean) || [])[1] || '';
+    if (existing) g.folderUrl = existing;
+    else if (kind !== 'v6old') {
       try {
-        const m = s.folders[String(g.picEmail).split('@')[0].toLowerCase().trim()];
-        if (!m || !m.folder) throw new Error('chưa cấu hình thư mục cha cho PIC ' + g.picEmail);
-        const fo = await gw('folder', { parentId: m.folder, name: doc });
+        const pid = (map && map.parentFolderId) || (kind === 'v7' ? folderIdOf(g.parent) : '');
+        if (!pid) throw new Error('chưa cấu hình thư mục cha cho PIC ' + (g.pic || g.picEmail));
+        const fo = await gw('folder', { parentId: pid, name: doc });
         g.folderUrl = fo.url;
-        await writeTo(backend, g.rows.map(r => ({ range: T + '!' + c.FOLDER + r, value: '=HYPERLINK("' + fo.url + '", "📁 ' + doc.replace(/"/g, '') + '")' })));
+        const label = kind === 'v7' ? '📁 ' + doc.replace(/"/g, '""') : '📁 ' + doc;
+        const sep = kind === 'v7' ? '","' : '", "';
+        await writeTo(backend, g.rows.map(r => ({ range: T + '!' + c.FOLDER + r, value: '=HYPERLINK("' + fo.url + sep + label + '")' })));
         notes.push('đã tạo thư mục chứng từ');
       } catch (e) { notes.push('⚠ chưa tạo được thư mục: ' + e.message); }
     }
@@ -487,13 +538,30 @@ async function expenseDecide(id, action, comment) {
       { range: T + '!' + c.LOCK + r, value: false }, { range: T + '!' + c.PROPOSE + r, value: '' }); });
     await writeTo(backend, w);
   }
-  // 3) GỬI EMAIL SAU — To: PIC + HOD; CC (chỉ khi duyệt): cột AG
+  // 3) GỬI EMAIL SAU — đúng mẫu & người nhận của phiên bản script trong file đó
   try {
-    const to = rawEmails([g.picEmail, g.hodEmail]);
-    const cc = action === 'approve' ? rawEmails([g.cc], to) : [];
-    const subject = (action === 'approve' ? '[Director Approved]' : '[Director Rejected]') + ' - ' + g.type + ' - ' + doc;
-    const sent = await sendMail(to, cc, subject, action === 'approve' ? expenseApprovedHTML(g, link, Auth.email) : expenseRejectedHTML(g, link, comment),
-      { senderName: '', replyTo: '' });
+    const to = rawEmails([picMail, hodMail]);
+    const cc = action === 'approve' ? rawEmails([ccMail], to) : [];
+    let subject, html;
+    if (kind === 'v7') {
+      subject = (action === 'approve' ? '[Director Approved] - ' : '[Director Rejected] - ') + g.pic + ' - ' + g.type + ' - ' + doc;
+      if (action === 'approve') {
+        const folder = g.folderUrl ? 'Please upload the required documents for Accounting at: <a href="' + escH(g.folderUrl) + '" style="color:#1a73e8;font-weight:600;">📁 ' + escH(doc) + '</a>' : 'Please submit the required documents to Accounting';
+        html = v7Mail('DIRECTOR FINAL APPROVAL', '<p>Dear ' + escH(g.pic) + ',</p><p>Your expense request has been approved by the Director and is ready for processing.</p><p><b>Document:</b> ' + escH(g.type) + ' - ' + escH(doc) + '<br><b>Approved by Director:</b> ' + escH(Auth.email) + '</p>',
+          v7Table([['Row', 'center'], ['Description'], ['Proposal Month', 'center'], ['Expensed Record Month', 'center'], ['Estimate Amount', 'right'], ['Approved Amount', 'right']],
+            g.lines.map(l => [l.row, escH(l.desc), v7Month(l.proposalMonth), v7Month(l.reqMonth), v7Amt(l.est, l.cur), v7Amt(l.approved, l.cur)]), { span: 4, label: 'Total:', cells: [v7Tot(g.lines, 'est'), v7Tot(g.lines, 'approved')] }),
+          v7List('Next steps', [folder, 'Update actual purchase info via 📝 PIC Menu > After Purchase Update', 'Accounting will verify and process payment']), link);
+      } else {
+        html = v7Mail('EXPENSE REQUEST REJECTED BY DIRECTOR', '<p>Dear ' + escH(g.pic) + ',</p><p>Your expense request has <b>not</b> been approved by the Director. Please review the comments below and update your submission if necessary.</p><p><b>Document:</b> ' + escH(g.type) + ' - ' + escH(doc) + '</p>',
+          v7Table([['Row', 'center'], ['No', 'center'], ['Description'], ['Qty', 'center'], ['Unit', 'center'], ['Approved Amount', 'right'], ['Director Comment']],
+            g.lines.map((l, k) => [l.row, k + 1, escH(l.desc), escH(l.qty), escH(l.unit), v7Amt(l.approved, l.cur), escH(comment)]), { span: 5, label: 'Total Rejected:', cells: [v7Tot(g.lines, 'approved')] }),
+          v7List('Next steps', ["Review the Director's comments carefully", 'Correct the row(s) in the sheet (rows are unlocked)', 'Re-submit via 📝 PIC Menu > Expense Proposal (goes through HOD again)']), link);
+      }
+    } else {
+      subject = (action === 'approve' ? '[Director Approved]' : '[Director Rejected]') + ' - ' + g.type + ' - ' + doc;
+      html = action === 'approve' ? (kind === 'v6old' ? v6oldApprovedHTML(g, link, Auth.email) : expenseApprovedHTML(g, link, Auth.email)) : expenseRejectedHTML(g, link, comment);
+    }
+    const sent = await sendMail(to, cc, subject, html, { senderName: prof.senderName || '', replyTo: '', domain: prof.mailDomain || undefined });
     notes.push('đã gửi email cho ' + sent.to.join(', '));
   } catch (e) { notes.push('⚠ kết quả đã ghi nhưng email lỗi: ' + e.message); }
   return { message: (action === 'approve' ? '✅ Đã duyệt ' : '❌ Đã từ chối ') + g.type + ' ' + doc + ' (' + g.rows.length + ' dòng). ' + notes.join('; ') };
