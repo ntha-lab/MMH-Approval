@@ -13,9 +13,9 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="config.js?v=30"></script>
-<script src="data.js?v=30"></script>
-<script src="team.js?v=30"></script>
+<script src="config.js?v=31"></script>
+<script src="data.js?v=31"></script>
+<script src="team.js?v=31"></script>
 <style>
 :root{
   --bg:#f3f5f8;--card:#fff;--ink:#0f1b2d;--mute:#5d6b7e;--line:#e3e8ef;--soft:#f7f9fb;
@@ -243,6 +243,8 @@ a.lk{color:var(--acc);font-size:13px;font-weight:600;text-decoration:none}
 .ovk div{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 .ovk span{display:block;font-size:12px;color:var(--mute)}.ovk b{font-size:17px}.ovk i{display:block;font-style:normal;font-size:12px;font-weight:700}.ovk i.up{color:var(--bad)}.ovk i.dn{color:var(--warn)}
 @media(max-width:760px){.ovk{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.lines td small{display:block;color:var(--mute);font-size:11.5px;font-weight:500}
+.mpick{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);font-weight:600}.mpick select{height:40px;border:1px solid var(--line);border-radius:11px;padding:0 8px;background:var(--card);color:var(--ink)}
 .ovbar{height:6px;background:var(--soft);border-radius:99px;overflow:hidden;margin-bottom:4px}.ovbar i{display:block;height:100%;background:var(--acc)}
 /* cài app */
 .ibtn[hidden]{display:none}
@@ -625,7 +627,7 @@ function install(){
 }
 showInst();
 (function(){var b=document.getElementById('nbtn');if(b)b.hidden=notifState()!=='default'||(IOS&&!standalone());})();
-if(typeof APP_VERSION==='undefined'||APP_VERSION!==30){var rl=0;try{rl=+sessionStorage.getItem('mmh_rl')||0;sessionStorage.setItem('mmh_rl',rl+1);}catch(e){rl=1;}
+if(typeof APP_VERSION==='undefined'||APP_VERSION!==31){var rl=0;try{rl=+sessionStorage.getItem('mmh_rl')||0;sessionStorage.setItem('mmh_rl',rl+1);}catch(e){rl=1;}
   if(rl<1){toast('App vừa có bản mới — đang tải lại…');setTimeout(function(){location.reload();},800);}}
 if('serviceWorker' in navigator){
   // có bản app mới → tải lại 1 lần cho dùng ngay bản mới

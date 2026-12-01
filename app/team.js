@@ -4,7 +4,7 @@
 // Dùng chung tiện ích của index.html (esc, toast, vnd, short, col, ini, store, PAGE …).
 // ============================================================
 var TEAM = null, TEAM_STALE = false, PO = null, PO_RID = '', HODSEL = {};
-var TEAM_PAGES = { hod: 1, mine: 1, po: 1, users: 1, actual: 1, overview: 1 }, ACTF = 'over', ACTPIC = '', ACTOPEN = {}, OVP = 'fy';
+var TEAM_PAGES = { hod: 1, mine: 1, po: 1, users: 1, actual: 1, overview: 1 }, ACTF = 'over', ACTPIC = '', ACTOPEN = {}, OVP = 'fy', OVFROM = '', OVTO = '', OVOPEN = {};
 
 function isDir() { return !!(ME && ME.full); }
 function navHtml() {
@@ -313,7 +313,14 @@ function ovRange() {
   return { m: [ymNow(0), ymNow(0), 'Tháng này'], pm: [ymNow(-1), ymNow(-1), 'Tháng trước'], q: [y + ('0' + q0).slice(-2), y + ('0' + (q0 + 2)).slice(-2), 'Quý này'],
     fy: [f + '09', (f + 1) + '08', 'Kỳ ' + (f - 1958) + ' (09/' + f + ' – 08/' + (f + 1) + ')'],
     pfy: [p + '09', (p + 1) + '08', 'Kỳ ' + (p - 1958) + ' (09/' + p + ' – 08/' + (p + 1) + ')'],
-    all: ['000000', '999999', 'Từ đầu kỳ ' + (p - 1958) + ' tới nay'] }[OVP] || ['000000', '999999', ''];
+    all: ['000000', '999999', 'Từ đầu kỳ ' + (p - 1958) + ' tới nay'],
+    custom: [OVFROM || '000000', OVTO || '999999', 'Từ ' + mLabel(OVFROM) + ' đến ' + mLabel(OVTO)] }[OVP] || ['000000', '999999', ''];
+}
+function mLabel(k) { k = String(k || ''); return k.length === 6 ? k.slice(4) + '/' + k.slice(0, 4) : '…'; }
+function ovMonths() { var m = {}; actRows().forEach(function (l) { if (/^\d{6}$/.test(l.month)) m[l.month] = 1; }); return Object.keys(m).sort().reverse(); }
+function ovPick(which, v) {
+  if (which === 'one') { OVFROM = OVTO = v; } else if (which === 'from') { OVFROM = v; if (!OVTO || OVTO < v) OVTO = v; } else { OVTO = v; if (!OVFROM || OVFROM > v) OVFROM = v; }
+  OVP = 'custom'; OVOPEN = {}; overviewRender();
 }
 function overviewRender() {
   var R = ovRange(), rows = actRows().filter(function (l) { return l.month >= R[0] && l.month <= R[1]; });
@@ -322,8 +329,8 @@ function overviewRender() {
   rows.forEach(function (l) {
     var g = hodName(l.hod), p = l.pic;
     if (!G[g]) { G[g] = { name: g, m: {}, order: [] }; gOrder.push(g); }
-    var P = G[g].m[p]; if (!P) { P = G[g].m[p] = { pic: p, docs: {}, apr: 0, act: 0, actApr: 0, wait: 0, nwait: {}, late: 0, codes: {}, cur: l.cur }; G[g].order.push(p); }
-    P.docs[l.docNo] = 1;
+    var P = G[g].m[p]; if (!P) { P = G[g].m[p] = { pic: p, docs: {}, apr: 0, act: 0, actApr: 0, wait: 0, nwait: {}, late: 0, codes: {}, cur: l.cur, lines: [] }; G[g].order.push(p); }
+    P.docs[l.docNo] = 1; P.lines.push(l);
     if (l.stage === 'dir') {
       var a = l.apr || l.est; P.apr += a; P.codes[l.code] = (P.codes[l.code] || 0) + a;
       if (l.act > 0) { P.act += l.act; P.actApr += a; }
@@ -332,7 +339,8 @@ function overviewRender() {
   });
   var tot = { apr: 0 }; gOrder.forEach(function (g) { G[g].order.forEach(function (p) { tot.apr += G[g].m[p].apr; }); });
   var h = '<section class="team"><div class="thead"><h2>📊 Tổng quan chi phí theo nhóm</h2><span class="note">' + esc(R[2]) + ' · theo tháng ghi nhận chi phí (cột AM)' + (isDir() ? '' : ' · nhóm của bạn') + '</span><button class="btn" onclick="teamLoad()">↻ Làm mới</button></div>'
-    + '<div class="tb"><div class="seg">' + [['m', 'Tháng này'], ['pm', 'Tháng trước'], ['q', 'Quý này'], ['fy', 'Kỳ ' + (fyStart(0) - 1958)], ['pfy', 'Kỳ ' + (fyStart(-1) - 1958)], ['all', 'Tất cả']].map(function (x) { return '<button class="' + (OVP === x[0] ? 'on' : '') + '" onclick="OVP=\'' + x[0] + '\';overviewRender()">' + x[1] + '</button>'; }).join('') + '</div></div>';
+    + '<div class="tb"><div class="seg">' + [['m', 'Tháng này'], ['pm', 'Tháng trước'], ['q', 'Quý này'], ['fy', 'Kỳ ' + (fyStart(0) - 1958)], ['pfy', 'Kỳ ' + (fyStart(-1) - 1958)], ['all', 'Tất cả']].map(function (x) { return '<button class="' + (OVP === x[0] ? 'on' : '') + '" onclick="OVP=\'' + x[0] + '\';OVOPEN={};overviewRender()">' + x[1] + '</button>'; }).join('') + '</div>'
+    + ovSel('one', 'Tháng', OVP === 'custom' && OVFROM === OVTO ? OVFROM : '') + ovSel('from', 'Từ', OVP === 'custom' ? OVFROM : '') + ovSel('to', 'Đến', OVP === 'custom' ? OVTO : '') + '</div>';
   if (!gOrder.length) h += '<div class="empty"><b>Không có chi phí nào trong khoảng này</b></div>';
   gOrder.sort(function (a, b) { return gSum(G[b], 'apr') - gSum(G[a], 'apr'); }).forEach(function (g) {
     var grp = G[g], ps = grp.order.slice().sort(function (a, b) { return grp.m[b].apr - grp.m[a].apr; });
@@ -344,16 +352,38 @@ function overviewRender() {
       + '<div class="tbx" style="border:0"><table class="grid"><thead><tr><th>Thành viên</th><th class="num">Chứng từ</th><th style="min-width:180px">Đã duyệt</th><th class="num">Thực tế</th><th class="num">Chênh (so với duyệt)</th><th class="num">Đang chờ</th><th class="num">Quá hạn</th><th>Chi nhiều nhất</th></tr></thead><tbody>'
       + ps.map(function (p) {
         var P = grp.m[p], w = gApr ? Math.round(100 * P.apr / gApr) : 0, top = Object.keys(P.codes).sort(function (a, b) { return P.codes[b] - P.codes[a]; }).slice(0, 2);
-        return '<tr><td><span class="av"><i style="background:' + col(p) + '">' + esc(ini(p)) + '</i>' + esc(p) + '</span></td><td class="num">' + Object.keys(P.docs).length + '</td>'
+        var ok = (g + '|' + p).replace(/'/g, "\\'"), open = OVOPEN[g + '|' + p];
+        return '<tr class="r" onclick="OVOPEN[\'' + ok + '\']=!OVOPEN[\'' + ok + '\'];overviewRender()" title="Bấm để xem từng khoản chi"><td><span class="av"><i style="background:' + col(p) + '">' + esc(ini(p)) + '</i>' + esc(p) + '</span><div class="note">' + (open ? '▾ ẩn chi tiết' : '▸ xem từng khoản') + '</div></td><td class="num">' + Object.keys(P.docs).length + '</td>'
           + '<td><div class="ovbar"><i style="width:' + w + '%"></i></div><b>' + money0(P.apr, P.cur) + '</b></td><td class="num">' + (P.act ? money0(P.act, P.cur) : '—') + '</td>'
           + '<td class="num">' + (P.actApr ? '<b style="color:' + (P.act > P.actApr ? 'var(--bad)' : P.act < P.actApr ? 'var(--warn)' : 'var(--ok)') + '">' + varTxt(P.act, P.actApr) + '</b>' : '—') + '</td>'
           + '<td class="num">' + (P.wait ? money0(P.wait, P.cur) + '<div class="note">' + Object.keys(P.nwait).length + ' chứng từ</div>' : '—') + '</td>'
           + '<td class="num">' + (P.late ? '<b style="color:var(--bad)">' + P.late + '</b>' : '—') + '</td>'
-          + '<td class="note">' + top.map(function (c) { return esc(EXP_CODE[c] || ('Mã ' + c)) + ' ' + short(P.codes[c]); }).join('<br>') + '</td></tr>';
+          + '<td class="note">' + top.map(function (c) { return esc(EXP_CODE[c] || ('Mã ' + c)) + ' ' + short(P.codes[c]); }).join('<br>') + '</td></tr>'
+          + (open ? '<tr class="det"><td colspan="8">' + ovLines(P.lines) + '</td></tr>' : '');
       }).join('') + '</tbody></table></div></div>';
   });
   h += '<p class="note">“Thực tế” và “Chênh” chỉ tính các dòng đã nhập số thực tế (cột V); “Quá hạn” = dòng đã duyệt, qua ngày cần mà chưa có thực tế. Bấm 🧾 Thực tế để xem chi tiết từng chứng từ.</p>';
   document.getElementById('main').innerHTML = h + '<div class="spacer"></div></section>';
+}
+function ovSel(which, lb, v) {
+  var ms = ovMonths();
+  return '<label class="mpick">' + lb + '<select onchange="if(this.value)ovPick(\'' + which + '\',this.value)"><option value="">—</option>' + ms.map(function (m) { return '<option value="' + m + '"' + (m === v ? ' selected' : '') + '>' + mLabel(m) + '</option>'; }).join('') + '</select></label>';
+}
+// Từng khoản chi của 1 thành viên trong khoảng thời gian đang chọn
+function ovLines(L) {
+  var today = new Date(); today.setHours(0, 0, 0, 0);
+  var st = function (l) { return l.stage === 'dir' ? '<span class="st ok">Director duyệt</span>' : l.stage === 'hod' ? '<span class="st w">Chờ Director</span>' : l.stage === 'pend' ? '<span class="st w">Chờ HOD</span>' : '<span class="st no">Từ chối</span>'; };
+  L = L.slice().sort(function (a, b) { return (dmy(b.date) || 0) - (dmy(a.date) || 0) || b.row - a.row; });
+  var tA = 0, tT = 0;
+  var rows = L.map(function (l) {
+    var a = l.apr || l.est, r = dmy(l.required) || dmy(l.date), late = l.stage === 'dir' && !(l.act > 0) && r && r < today ? Math.round((today - r) / 864e5) : 0, df = l.act > 0 ? l.act - a : null;
+    if (l.stage === 'dir') { tA += a; tT += l.act; }
+    return '<tr' + (df > 0 ? ' class="ovl"' : '') + '><td style="white-space:nowrap">' + esc(l.date) + '<div class="note">ghi nhận ' + esc(mLabel(l.month)) + '</div></td><td>' + noHtml(l.docNo) + '</td><td>' + esc(l.desc) + '<div class="note">' + esc(EXP_CODE[l.code] || ('Mã ' + l.code)) + '</div></td>'
+      + '<td>' + st(l) + '</td><td class="num">' + money0(a, l.cur) + '</td><td class="num">' + (l.act > 0 ? money0(l.act, l.cur) : late ? '<b style="color:var(--bad)">⏰ quá ' + late + ' ngày</b>' : '<span class="note">—</span>') + '</td>'
+      + '<td class="num">' + (df === null ? '' : '<b style="color:' + (df > 0 ? 'var(--bad)' : df < 0 ? 'var(--warn)' : 'var(--ok)') + '">' + (df > 0 ? '+' : '') + Math.round(df).toLocaleString('vi-VN') + '</b>') + '</td><td>' + esc(l.required) + '</td></tr>';
+  }).join('');
+  return '<div class="scroll"><table class="lines" style="min-width:820px"><tr><th>Ngày đề xuất</th><th>Chứng từ</th><th>Nội dung · loại chi phí</th><th>Trạng thái</th><th style="text-align:right">Duyệt / dự kiến</th><th style="text-align:right">Thực tế</th><th style="text-align:right">Chênh</th><th>Ngày cần</th></tr>'
+    + rows + '<tr style="font-weight:700"><td colspan="4" style="text-align:right">Tổng đã duyệt (' + L.filter(function (l) { return l.stage === 'dir'; }).length + ' dòng)</td><td class="num">' + money0(tA, (L[0] || {}).cur) + '</td><td class="num">' + money0(tT, (L[0] || {}).cur) + '</td><td colspan="2"></td></tr></table></div>';
 }
 function gSum(g, f) { return g.order.reduce(function (s, p) { return s + (g.m[p][f] || 0); }, 0); }
 function varTxt(act, apr) { if (!apr) return ''; var d = act - apr; return (d > 0 ? '+' : d < 0 ? '−' : '') + short(Math.abs(d)) + ' (' + (d > 0 ? '+' : '') + Math.round(100 * d / apr) + '%)'; }
