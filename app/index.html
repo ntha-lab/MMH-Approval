@@ -12,6 +12,8 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script src="config.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="data.js"></script>
 <style>
 :root{--bg:#f4f5f7;--card:#fff;--ink:#16181b;--mute:#5b6168;--line:#dfe2e6;--ok:#1a7f37;--okbg:#dafbe1;--bad:#c8371e;--badbg:#ffe9e4;--acc:#0b57d0;--trip:#7a4cc2;--sample:#0a7d74}
 *{box-sizing:border-box;min-width:0}
@@ -57,7 +59,7 @@ a.lk{font-size:13px;color:var(--acc)}
 </style>
 </head>
 <body>
-<header><div class="row"><div><h1>MMH Approval</h1><small id="who">Đang tải…</small></div><div class="hb"><button class="refresh" onclick="load()">↻ Làm mới</button><button class="refresh" onclick="setup()" title="Cài đặt">⚙</button></div></div></header>
+<header><div class="row"><div><h1>MMH Approval</h1><small id="who">Đang tải…</small></div><div class="hb"><button class="refresh" onclick="load()">↻ Làm mới</button><button class="refresh" onclick="logout()" title="Đăng xuất">Đăng xuất</button></div></div></header>
 <main>
   <div id="msg"></div>
   <div class="tabs" id="tabs"></div>
@@ -68,38 +70,33 @@ a.lk{font-size:13px;color:var(--acc)}
 var DATA = null, VIEW = 'pending', FILTER = 'all', CUR = [];
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function show(m,cls){document.getElementById('msg').innerHTML=m?'<div class="msg '+cls+'">'+esc(m)+'</div>':'';}
-function store(k,v){try{if(v===undefined)return localStorage.getItem(k)||'';localStorage.setItem(k,v);}catch(e){return '';}}
-function apiUrl(){return store('mmh_api')||window.MMH_API_URL||'';}
-function api(body){
-  body.key=store('mmh_key');
-  return fetch(apiUrl(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)})
-    .then(function(r){return r.json();})
-    .then(function(j){if(!j.ok)throw new Error(j.error||'Lỗi không rõ');return j.data;});
-}
-function setup(err){
+function loginScreen(err){
   document.getElementById('tabs').innerHTML='';document.getElementById('infos').innerHTML='';
+  document.getElementById('who').textContent='Chưa đăng nhập';
   show(err||'',err?'err':'');
-  document.getElementById('list').innerHTML='<form class="setup" onsubmit="saveSetup(event)"><b>Cài đặt lần đầu</b>'
-    +'<p class="meta">Chỉ cần làm một lần trên mỗi điện thoại / máy tính.</p>'
-    +'<label for="u">Địa chỉ API</label><input id="u" placeholder="https://script.google.com/macros/s/…/exec" value="'+esc(apiUrl())+'">'
-    +'<label for="k">Mã truy cập</label><input id="k" type="password" autocomplete="current-password" value="'+esc(store('mmh_key'))+'">'
-    +'<div class="acts"><button class="a ap" type="submit">Lưu và mở</button></div></form>';
+  document.getElementById('list').innerHTML='<div class="setup"><b>Đăng nhập để xem đề xuất</b>'
+    +'<p class="meta">Dùng email công ty @manimedicalhanoi.com. App đọc thẳng các file Google Sheet bằng quyền của tài khoản này.</p>'
+    +'<div class="acts"><button class="a ap" onclick="login()">Đăng nhập bằng Google</button></div></div>';
 }
-function saveSetup(e){e.preventDefault();store('mmh_api',document.getElementById('u').value.trim());store('mmh_key',document.getElementById('k').value.trim());show('','');load();}
+function login(){
+  show('','');
+  waitGis().then(function(){return Auth.get(true);}).then(function(){try{localStorage.setItem('mmh_signed','1');}catch(e){}load();})
+    .catch(function(e){loginScreen(e.message||String(e));});
+}
+function logout(){Auth.signOut();try{localStorage.removeItem('mmh_signed');}catch(e){}loginScreen();}
+function waitGis(){return new Promise(function(ok,fail){var n=0;(function t(){if(window.google&&google.accounts&&google.accounts.oauth2)return ok();if(++n>100)return fail(new Error('Không tải được thư viện đăng nhập Google. Kiểm tra mạng.'));setTimeout(t,100);})();});}
 function load(){
-  if(!apiUrl()||!store('mmh_key')){setup();return;}
-  document.getElementById('list').innerHTML='<div class="empty">Đang tải…</div>';
-  api({action:'inbox'}).then(function(d){DATA=d;render();}).catch(function(e){
-    var m=e.message||String(e);
-    if(/mã truy cập|APP_KEY|Failed to fetch|JSON/i.test(m))setup('Không kết nối được: '+m);
-    else{document.getElementById('list').innerHTML='';show(m,'err');}});
+  if(!Auth.token){loginScreen();return;}
+  document.getElementById('list').innerHTML='<div class="empty">Đang đọc dữ liệu từ các file Google Sheet…</div>';
+  (Auth.email?Promise.resolve():whoAmI()).then(getInbox).then(function(d){DATA=d;render();}).catch(function(e){
+    document.getElementById('list').innerHTML='';show(e.message||String(e),'err');});
 }
 function items(){
   var arr = VIEW==='pending'?DATA.pending:DATA.recent;
   return arr.filter(function(x){return FILTER==='all'||x.source===FILTER;});
 }
 function render(){
-  document.getElementById('who').textContent='Đăng nhập: '+DATA.user;
+  document.getElementById('who').textContent=DATA.user+(DATA.canApprove?'':' · chỉ xem (không có quyền duyệt Director)');
   var cnt=function(src){return DATA.pending.filter(function(x){return src==='all'||x.source===src;}).length;};
   var t='<button class="tab '+(VIEW==='pending'&&FILTER==='all'?'on':'')+'" onclick="go(\'pending\',\'all\')">Chờ tôi duyệt<b>'+cnt('all')+'</b></button>';
   DATA.sources.forEach(function(s){t+='<button class="tab '+(VIEW==='pending'&&FILTER===s.key?'on':'')+'" onclick="go(\'pending\',\''+s.key+'\')">'+esc(s.label)+'<b>'+cnt(s.key)+'</b></button>';});
@@ -123,7 +120,7 @@ function card(x,i){
   if(x.lines&&x.lines.length)h+='<details><summary>Xem '+x.lines.length+' dòng hàng</summary><div class="scroll"><table><tr><th>Loại</th><th>Hàng</th><th>SL</th><th>Thành tiền</th></tr>'
     +x.lines.map(function(l){return '<tr><td>'+esc(l.type)+'</td><td>'+esc(l.material)+'</td><td>'+esc(l.qty)+' '+esc(l.unit)+'</td><td>'+(l.money?Math.round(l.money).toLocaleString('vi-VN'):'')+'</td></tr>';}).join('')+'</table></div></details>';
   if(VIEW==='recent'&&x.comment)h+='<p class="meta">Ghi chú: '+esc(x.comment)+'</p>';
-  if(VIEW==='pending'){
+  if(VIEW==='pending'&&DATA.canApprove){
     h+='<textarea id="t_'+key+'" placeholder="Ghi chú (bắt buộc nếu Từ chối)"></textarea><div class="acts">'
       +'<button class="a ap" onclick="act('+i+',\'approve\')">✓ Duyệt</button>'
       +'<button class="a rj" onclick="act('+i+',\'reject\')">✕ Từ chối</button>'
@@ -137,11 +134,13 @@ function act(i,action){
   if(action==='reject'&&!note){show('Cần ghi lý do vào ô ghi chú trước khi Từ chối.','err');return;}
   var btns=document.querySelectorAll('#c_'+key+' button');btns.forEach(function(b){b.disabled=true;});
   show('⏳ Đang ghi kết quả và gửi email…','ok');
-  api({action:'decide',source:x.source,id:x.id,decision:action,comment:note})
+  decide(x.source,x.id,action,note)
     .then(function(r){show(r.message,'ok');load();})
     .catch(function(e){show(e.message||String(e),'err');btns.forEach(function(b){b.disabled=false;});});
 }
-load();
+if(!window.MMH_GOOGLE_CLIENT_ID)loginScreen('App chưa được cài mã ứng dụng Google (Client ID). Báo người quản trị.');
+else{var signed='';try{signed=localStorage.getItem('mmh_signed');}catch(e){}
+  if(signed)waitGis().then(function(){return Auth.get(false);}).then(load).catch(function(){loginScreen();});else loginScreen();}
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){});}
 </script>
 </body>

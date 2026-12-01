@@ -1,3 +1,3 @@
-// Địa chỉ cổng API (Apps Script → Triển khai → Ứng dụng web → URL kết thúc bằng /exec).
-// Để trống thì app sẽ hỏi lần đầu mở.
-window.MMH_API_URL = '';
+// Mã ứng dụng Google (OAuth Client ID, loại "Web application") tạo trong Google Cloud Console.
+// Không phải mật khẩu — để công khai được. Origin được phép: https://ntha-lab.github.io
+window.MMH_GOOGLE_CLIENT_ID = '';

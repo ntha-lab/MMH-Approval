@@ -1,6 +1,8 @@
 # MMH Approval
 
-App phê duyệt của MMH, cài được lên điện thoại như một app bình thường (PWA).
+App phê duyệt của MMH, chạy trên GitHub Pages và cài được lên điện thoại như một app (PWA).
+Link: https://ntha-lab.github.io/MMH-Approval/
+
 Gom các luồng duyệt vào một chỗ:
 
 | Luồng | File Google Sheet | Hiện trong "Chờ tôi duyệt" khi |
@@ -10,46 +12,37 @@ Gom các luồng duyệt vào một chỗ:
 
 ## Cách hoạt động
 
-```
-Điện thoại / máy tính                GitHub Pages                 Google
-┌──────────────────┐   mở app   ┌──────────────────┐  JSON  ┌──────────────────────┐   ┌─────────────┐
-│ App MMH Approval │ ─────────▶ │ app/index.html   │ ─────▶ │ Cổng API (Apps Script)│ ─▶│ Google Sheet │
-└──────────────────┘            └──────────────────┘        │ apps-script-api/      │   │ + gửi email  │
-                                                            └──────────────────────┘   └─────────────┘
-```
+Không có server. Người dùng bấm **Đăng nhập bằng Google** (email công ty); app dùng chính quyền của tài khoản đó
+để đọc/ghi Google Sheet (Sheets API), tạo thư mục (Drive API) và gửi email (Gmail API) — giống như tự mở file Sheet.
 
-- `app/` — giao diện (HTML), chạy trên GitHub Pages, cài được lên màn hình chính.
-- `apps-script-api/` — cổng API nhỏ chạy trong Google Apps Script. Trang web trên GitHub không tự mở được
-  Google Sheet hay gửi email, nên phải đi qua cổng này. Cổng có **mã truy cập** (APP_KEY) để người lạ không gọi được.
-
-Khi bấm **Duyệt / Từ chối**, cổng API làm giống các script gốc: ghi trạng thái vào Sheet trước, rồi gửi email.
-- Công tác: ghi S (`Approved`/`Rejected`) + T (ghi chú); khi duyệt tạo thư mục báo cáo trong Drive, gắn link vào Q;
+Khi bấm **Duyệt / Từ chối**, app làm giống các script gốc: đọc lại trạng thái, ghi Sheet trước, rồi gửi email.
+- Công tác: ghi S (`Approved`/`Rejected`) + T (ghi chú); khi duyệt tạo thư mục báo cáo trong Drive và gắn link vào Q;
   email cho PIC, CC các email ở cột Z/AA/AB.
 - Hàng mẫu: ghi AB (`Approved by Director`/`Rejected by Director`) cho mọi dòng cùng No; từ chối ghi lý do vào AD;
   email To PIC + HOD, CC kho.
 
-## Cài đặt (một lần)
+Chỉ email trong `CFG.approvers` (app/data.js) thấy nút Duyệt; người khác đăng nhập chỉ xem được (nếu có quyền xem file).
 
-### A. Cổng API trên Google
-1. https://script.google.com → **Dự án mới**, đặt tên `MMH Approval API`.
-2. Đưa 4 file trong `apps-script-api/` vào project (hoặc gửi Script ID cho Claude để đẩy tự động qua MMH-BACK-END).
-3. ⚙️ **Cài đặt dự án → Thuộc tính tập lệnh → Thêm**: tên `APP_KEY`, giá trị là một mật khẩu dài tự đặt.
-4. **Triển khai → Triển khai mới → Ứng dụng web**: *Thực thi với tư cách*: **Tôi**; *Ai có quyền truy cập*: **Bất kỳ ai**
-   (an toàn vì mọi yêu cầu phải có APP_KEY). Bấm **Triển khai**, cho phép quyền, copy **URL ứng dụng web** (đuôi `/exec`).
+## Mã nguồn
+```
+app/index.html          giao diện
+app/data.js             ID các Sheet, cột, trạng thái, logic đọc/duyệt/gửi mail
+app/config.js           MMH_GOOGLE_CLIENT_ID (mã ứng dụng Google)
+app/manifest.webmanifest, sw.js, icon-*.png   để cài lên điện thoại
+.github/workflows/pages.yml   tự đưa app/ lên GitHub Pages khi main thay đổi
+```
 
-### B. App trên GitHub Pages
-1. Repo này → **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-2. **Actions → Deploy app to GitHub Pages → Run workflow** (hoặc tự chạy khi `app/` thay đổi trên `main`).
-3. Link app: `https://ntha-lab.github.io/MMH-Approval/`.
+## Cài đặt một lần: mã ứng dụng Google (OAuth Client ID)
+1. https://console.cloud.google.com → tạo project `MMH Approval` (bằng tài khoản công ty).
+2. **APIs & Services → Library**: bật **Google Sheets API**, **Google Drive API**, **Gmail API**.
+3. **OAuth consent screen**: User type **Internal**, tên app `MMH Approval`, email hỗ trợ của bạn → Save.
+4. **Credentials → Create credentials → OAuth client ID** → loại **Web application**;
+   *Authorized JavaScript origins*: `https://ntha-lab.github.io` → Create → copy **Client ID**.
+5. Dán Client ID vào `app/config.js` (Claude làm được nếu bạn gửi Client ID — đây không phải mật khẩu).
 
-> GitHub Pages cho repo **private** cần gói GitHub trả phí (Team/Enterprise). Nếu tổ chức dùng gói Free,
-> phải để repo public — code không chứa mật khẩu (APP_KEY chỉ nằm trong Google), nhưng có ID file Sheet và email nội bộ.
-
-### C. Cài lên điện thoại
-- **iPhone (Safari)**: mở link app → nút Chia sẻ → **Thêm vào MH chính**.
-- **Android (Chrome)**: mở link app → menu ⋮ → **Cài đặt ứng dụng** / **Thêm vào màn hình chính**.
-- Lần đầu mở: dán **Địa chỉ API** (bước A.4) và **Mã truy cập** (APP_KEY). App nhớ trên máy đó.
+## Cài lên điện thoại
+- iPhone (Safari): mở link → Chia sẻ → **Thêm vào MH chính**.
+- Android (Chrome): mở link → ⋮ → **Cài đặt ứng dụng**.
 
 ## Thêm luồng duyệt mới
-Thêm 1 mục trong `SOURCES` (`apps-script-api/Config.js`), viết `<key>Read_` / `<key>Decide_` trong `Sources.js`,
-khai báo trong `getInbox` / `decide` (`Code.js`). App tự hiện tab mới.
+Thêm cấu hình vào `CFG`, viết `<key>Read` / `<key>Decide` trong `app/data.js`, khai báo trong `READERS` / `DECIDERS`.
