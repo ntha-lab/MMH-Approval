@@ -13,8 +13,9 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="config.js?v=24"></script>
-<script src="data.js?v=24"></script>
+<script src="config.js?v=26"></script>
+<script src="data.js?v=26"></script>
+<script src="team.js?v=26"></script>
 <style>
 :root{
   --bg:#f3f5f8;--card:#fff;--ink:#0f1b2d;--mute:#5d6b7e;--line:#e3e8ef;--soft:#f7f9fb;
@@ -193,6 +194,49 @@ a.lk{color:var(--acc);font-size:13px;font-weight:600;text-decoration:none}
 .refs td,.refs th{padding:5px 8px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
 .refs th{font-size:11.5px;color:var(--mute);font-weight:600}
 .refs td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+/* nav + team */
+#nav{background:#16263d;border-top:1px solid #22344d}
+.nav{display:flex;gap:4px;align-items:center;overflow-x:auto;padding-top:6px;padding-bottom:6px}
+.nav button{border:0;background:none;color:#c9d5e4;font-weight:600;padding:8px 12px;border-radius:9px;cursor:pointer;white-space:nowrap;flex:none}
+.nav button:hover{background:rgba(255,255,255,.08)}
+.nav button.on{background:#fff;color:var(--ink)}
+.nav button b{display:inline-block;min-width:20px;margin-left:6px;padding:0 6px;border-radius:99px;background:#f59e0b;color:#111;font-size:12px}
+.nav .me{margin-left:auto;color:#9fb0c6;font-size:12.5px;white-space:nowrap;padding-left:12px}
+.team{margin:18px 0}
+.thead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.thead h2{margin:0;font-size:20px;flex:1;min-width:220px}
+.team .help{font-size:13px;color:var(--mute);margin:0 0 14px;line-height:1.6}
+.sub2{font-size:15px;margin:22px 0 10px}
+.doc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.doc.ro{opacity:.85;background:var(--soft)}
+.doc .dh{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.doc .dno{font-size:15px;overflow-wrap:anywhere}
+.doc .num{text-align:right;white-space:nowrap}
+.doc .lines{min-width:760px}
+.doc input.amt{width:130px;height:34px;border:1px solid var(--line);border-radius:8px;padding:0 8px;text-align:right;font-variant-numeric:tabular-nums}
+.act{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.act input{flex:1;min-width:200px;height:40px;border:1px solid var(--line);border-radius:10px;padding:0 12px}
+.act .sp{flex:1}
+.btn.ap{background:var(--ok);border-color:var(--ok);color:#fff}.btn.rj{color:var(--bad)}
+.steps{display:flex;gap:4px;flex-wrap:wrap}
+.steps span{font-size:11.5px;font-weight:700;border-radius:99px;padding:2px 9px;background:var(--soft);color:var(--mute);border:1px solid var(--line)}
+.steps span.ok{background:var(--okbg);color:var(--ok);border-color:#9fd8b6}.steps span.no{background:var(--badbg);color:var(--bad);border-color:#f1b3a6}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px 14px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.form label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--mute);font-weight:600}
+.form input,.form select,.poln input,.poln select{height:38px;border:1px solid var(--line);border-radius:9px;padding:0 10px;background:#fff;color:var(--ink);font-size:14px;width:100%}
+.form .docno{grid-column:1/-1;font-size:13.5px;color:var(--mute)}.form .docno b{color:var(--ink)}
+.tbx{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow-x:auto}.tbx .grid{min-width:640px}
+.pls{display:flex;flex-direction:column;gap:10px}
+.pl{display:grid;grid-template-columns:34px minmax(220px,2.4fr) 70px 80px 130px 120px minmax(170px,1.6fr) minmax(150px,1.3fr) minmax(110px,1fr);gap:8px;align-items:end;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.pl label{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--mute);font-weight:600}
+.pl input,.pl select{height:38px;border:1px solid var(--line);border-radius:9px;padding:0 10px;background:#fff;color:var(--ink);font-size:14px;width:100%}
+.pl .q input,.pl .p input{text-align:right}
+.pl .pn{align-self:center;font-weight:700;color:var(--mute);display:flex;flex-direction:column;gap:4px;align-items:center}
+.pl .lt{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--mute);font-weight:600;text-align:right}.pl .lt b{font-size:14px;color:var(--ink);height:38px;line-height:38px}
+@media(max-width:1100px){.pl{grid-template-columns:34px 1fr 1fr 1fr}.pl .d,.pl .e,.pl .y{grid-column:2/-1}.pl .pn{grid-row:span 5;align-self:start}}
+@media(max-width:760px){.pl{grid-template-columns:1fr 1fr}.pl .pn{grid-row:auto;grid-column:1/-1;flex-direction:row;justify-content:space-between}.pl .d,.pl .e,.pl .y,.pl .s{grid-column:1/-1}
+  .doc .dh{flex-direction:column}.doc .num{text-align:left}.nav .me{display:none}.thead h2{font-size:18px}}
+.sheet .code{font:700 26px/1.3 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;text-align:center;background:var(--soft);border:1px dashed var(--selline);border-radius:12px;padding:14px;margin:14px 0;user-select:all}
 /* cài app */
 .ibtn[hidden]{display:none}
 .hd .ibtn{flex:none}
@@ -246,10 +290,11 @@ a.lk{color:var(--acc);font-size:13px;font-weight:600;text-decoration:none}
   <button class="ibtn" onclick="load()" title="Làm mới">↻<span class="hide-s"> Làm mới</span></button>
   <button class="ibtn inst" id="inst" onclick="install()" title="Cài app lên điện thoại / máy tính" hidden>📲<span> Cài app</span></button>
   <button class="ibtn" id="nbtn" onclick="askNotif()" title="Bật thông báo & số trên biểu tượng app" hidden>🔔</button>
-  <button class="ibtn" onclick="rulesView()" title="Định mức chi phí">📏<span class="hide-s"> Định mức</span></button>
+  <button class="ibtn" id="rbtn" onclick="rulesView()" title="Định mức chi phí">📏<span class="hide-s"> Định mức</span></button>
   <button class="ibtn" onclick="setup()" title="Cài đặt">⚙</button>
 </div></header>
 
+<nav id="nav"></nav>
 <main class="wrap" id="main"><div class="loading">Đang tải…</div></main>
 <div class="bulk" id="bulk" hidden></div>
 <div id="toast"></div>
@@ -273,15 +318,24 @@ function setup(err){
   document.getElementById('main').innerHTML='<form class="setup" onsubmit="saveSetup(event)"><h2>Kết nối</h2>'
     +'<p class="note">Chỉ làm một lần trên mỗi máy.</p>'+(err?'<p style="color:var(--bad);font-size:14px">'+esc(err)+'</p>':'')
     +'<label for="u">Địa chỉ cổng chung (MMH Gateway)</label><input id="u" value="'+esc(apiUrl())+'" placeholder="https://script.google.com/macros/s/…/exec">'
-    +'<label for="k">Mã truy cập</label><input id="k" type="password" autocomplete="current-password" value="'+esc(store('mmh_key'))+'">'
+    +'<label for="k">Mã truy cập <span class="note">(mã chung của Director hoặc mã cá nhân được cấp)</span></label><input id="k" type="password" autocomplete="current-password" value="'+esc(store('mmh_key'))+'">'
     +'<button class="bb" type="submit">Lưu và mở</button></form>';
 }
-function saveSetup(e){e.preventDefault();store('mmh_api',document.getElementById('u').value.trim());store('mmh_key',document.getElementById('k').value.trim());load();}
+function saveSetup(e){e.preventDefault();forgetMe();DATA=null;TEAM=null;PAGE='inbox';store('mmh_api',document.getElementById('u').value.trim());store('mmh_key',document.getElementById('k').value.trim());load();}
 
 /* ---------- load ---------- */
 function load(){
   if(!apiUrl()||!store('mmh_key')){setup();return;}
-  PAGE='inbox';
+  if(!ME)ME=cachedMe();
+  if(ME)roleUi();
+  getMe().then(function(m){roleUi();
+    if(!m.full&&(!TEAM_PAGES[PAGE]||PAGE==='users'))PAGE='hod';
+    if(TEAM_PAGES[PAGE])go(PAGE);else loadInbox();
+  }).catch(function(e){var m=e.message||String(e);if(/mã truy cập|APP_KEY|fetch|JSON/i.test(m))setup('Không kết nối được: '+m);else toast(m,true);});
+}
+function roleUi(){var r=document.getElementById('rbtn');if(r)r.hidden=!(ME&&ME.full);var b=document.querySelector('.brand small');if(b&&ME&&!ME.full)b.textContent='HOD duyệt · Đề xuất PO';paintNav();}
+function loadInbox(){
+  PAGE='inbox';paintNav();
   if(!DATA){var c=cachedInbox();if(c&&c.pending){DATA=c;STALE=true;render();}}else if(document.querySelector('.rules'))render();
   if(!DATA)document.getElementById('main').innerHTML='<div class="loading">Đang đọc dữ liệu từ các file Google Sheet…</div>';
   STALE=true;sync();
@@ -293,7 +347,7 @@ function load(){
   }).catch(function(e){STALE=false;sync();var m=e.message||String(e);if(/mã truy cập|APP_KEY|fetch|JSON/i.test(m))setup('Không kết nối được: '+m);else toast(m,true);});
 }
 function sync(){var w=document.getElementById('sync');if(!w)return;
-  if(STALE){w.innerHTML='<span class="dot"></span>Đang cập nhật…';w.className='sync on';}
+  if(STALE||(typeof TEAM_STALE!=='undefined'&&TEAM_STALE&&PAGE!=='inbox')){w.innerHTML='<span class="dot"></span>Đang cập nhật…';w.className='sync on';}
   else{var t=DATA&&DATA.at?new Date(DATA.at):new Date();w.textContent='Cập nhật '+('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2);w.className='sync';}}
 
 /* ---------- derived ---------- */
@@ -326,7 +380,7 @@ function render(){
   h+='<div class="tbl">'+table(L)+'</div><div class="cards">'+cards(L)+'</div><div class="spacer"></div>';
   if(DATA.errors.length)toast(DATA.errors.join('\n'),true);
   document.getElementById('main').innerHTML=h;
-  bulkBar();sync();
+  bulkBar();sync();paintNav();
 }
 function nOver(L){return L.filter(risky).length;}
 function oldest(P){var m=P.map(function(x){return x.when;}).filter(Boolean).sort();return m[0]||'—';}
@@ -543,8 +597,8 @@ function askNotif(){
     else toast('Chưa được phép thông báo. Mở Cài đặt của máy → MMH Approval → Thông báo → Cho phép.',true);
     var b=document.getElementById('nbtn');if(b)b.hidden=notifState()!=='default';});
 }
-setInterval(function(){if(!RUNNING&&!STALE&&PAGE==='inbox'&&apiUrl()&&store('mmh_key'))load();},5*60*1000);
-document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&DATA&&DATA.at&&Date.now()-DATA.at>60*1000&&!RUNNING&&PAGE==='inbox')load();});
+setInterval(function(){if(RUNNING||STALE||!apiUrl()||!store('mmh_key'))return;if(PAGE==='inbox')load();else if(PAGE==='hod'||PAGE==='mine')teamLoad();},5*60*1000);
+document.addEventListener('visibilitychange',function(){if(document.visibilityState!=='visible'||RUNNING)return;if(PAGE==='inbox'&&DATA&&DATA.at&&Date.now()-DATA.at>60*1000)load();else if((PAGE==='hod'||PAGE==='mine')&&TEAM&&!TEAM_STALE)teamLoad();});
 
 /* ---------- cài app ---------- */
 var PROMPT=null,UA=navigator.userAgent;
@@ -564,7 +618,7 @@ function install(){
 }
 showInst();
 (function(){var b=document.getElementById('nbtn');if(b)b.hidden=notifState()!=='default'||(IOS&&!standalone());})();
-if(typeof APP_VERSION==='undefined'||APP_VERSION!==24){var rl=0;try{rl=+sessionStorage.getItem('mmh_rl')||0;sessionStorage.setItem('mmh_rl',rl+1);}catch(e){rl=1;}
+if(typeof APP_VERSION==='undefined'||APP_VERSION!==26){var rl=0;try{rl=+sessionStorage.getItem('mmh_rl')||0;sessionStorage.setItem('mmh_rl',rl+1);}catch(e){rl=1;}
   if(rl<1){toast('App vừa có bản mới — đang tải lại…');setTimeout(function(){location.reload();},800);}}
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){});}
 load();

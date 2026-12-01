@@ -57,10 +57,29 @@ App tự đối chiếu ngầm và **chỉ đưa ra điểm bất thường**: �
 - Số đề xuất chờ duyệt hiện trên tiêu đề tab và trên biểu tượng app đã cài/ghim (máy tính Chrome/Edge; iPhone cần bật 🔔).
 - App tự kiểm tra lại mỗi 5 phút khi đang mở; có đề xuất mới thì hiện thông báo (bấm 🔔 để cho phép).
 
+## Người dùng & phân quyền
+| Ai | Mã | Thấy / làm được |
+|---|---|---|
+| Director (nt.ha) | mã chung `APP_KEY` (hoặc mã cá nhân) | mọi thứ: Director duyệt, HOD duyệt (xem mọi chứng từ đang chờ HOD), đề xuất PO, định mức, 👥 người dùng |
+| HOD (tt.tuyen, vtt.hoa) | mã cá nhân | chỉ chi phí **nhóm mình** đang chờ HOD (theo PIC_MAPPING của file chi phí), PO của chính mình, đề xuất PO |
+
+- Danh sách người dùng: tab `Nguoi dung` của Sheet định mức (Email · Tên PIC · Vai trò · File chi phí · Mã băm · Ngày cấp).
+- Director cấp / thu hồi mã trong app (👥 Người dùng). Mã chỉ hiện một lần; Sheet chỉ lưu SHA-256.
+- Cổng chung tự kiểm quyền: mã HOD chỉ gọi được `me`, `xInbox`, `xHodDecide`, `xPoInfo`, `xPoAdd` — không đọc/ghi Sheet tuỳ ý.
+
+## HOD duyệt & đề xuất PO (chi phí)
+Làm **đúng như script gốc** của file "FY67 Expenses Approval" (logic bản v7, file Giang), chỉ đưa lên app:
+- **HOD duyệt**: AH = Approved, AI = ghi chú, AJ = số tiền duyệt (mặc định = dự kiến) → email "[HOD Approved]" cho Director, CC PIC + HOD.
+- **HOD từ chối** (bắt buộc lý do): AH = Rejected, AI = lý do, xoá "Proposed" (AD), bỏ khoá (AL) → email "[HOD Rejected]" cho PIC, CC HOD.
+- **Đề xuất PO**: ghi dòng mới vào tab Expense Approval của file người đề xuất (chỉ cột nhập tay; công thức giữ nguyên), rồi "Confirm Proposal":
+  PIC kiêm HOD → tự duyệt cấp HOD, email Director · Director → tự duyệt cả 2 cấp, tạo thư mục chứng từ, email "[Director Expense Plan]" cho kế toán.
+- Email gửi từ tài khoản chạy cổng chung (Director), tên người gửi "MMH Expense Approval".
+
 ## Mã nguồn
 ```
 app/index.html          giao diện
 app/data.js             backend dùng, cột, trạng thái, logic đọc/duyệt/gửi mail
+app/team.js             HOD duyệt · PO của tôi · Đề xuất PO · Người dùng
 app/config.js           MMH_API_URL — link /exec của cổng chung
 app/manifest.webmanifest, sw.js, icon-*.png   để cài lên điện thoại
 .github/workflows/pages.yml   tự đưa app/ lên GitHub Pages khi main thay đổi

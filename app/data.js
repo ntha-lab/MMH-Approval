@@ -4,7 +4,7 @@
 // Logic duyệt giống script gốc: kiểm tra lại trạng thái → GHI SHEET TRƯỚC → gửi email SAU.
 // ============================================================
 
-const APP_VERSION = 24;
+const APP_VERSION = 26;
 const CFG = {
   approvers: ['nt.ha@manimedicalhanoi.com'],
   primaryDomain: 'manimedicalhanoi.com',
@@ -90,7 +90,42 @@ async function gw(action, body) {
   if (!j.ok) throw new Error(j.error || 'Lỗi không rõ');
   return j.data;
 }
-const Auth = { email: 'nt.ha@manimedicalhanoi.com' }; // cổng chạy bằng tài khoản Director
+const Auth = { email: 'nt.ha@manimedicalhanoi.com' }; // người đang dùng (lấy từ cổng: action 'me'); email gửi đi vẫn từ tài khoản Director chạy cổng
+
+// ---------------- NGƯỜI DÙNG & PHÂN QUYỀN ----------------
+// Mã chung (APP_KEY) = Director toàn quyền. Mã cá nhân (tab "Nguoi dung" của Sheet approval-rules) = HOD: chỉ thấy nhóm của mình.
+let ME = null;
+function cachedMe() { try { return JSON.parse(localStorage.getItem('mmh_me') || 'null'); } catch (e) { return null; } }
+async function getMe(force) {
+  if (ME && !force) return ME;
+  try { ME = await gw('me'); }
+  catch (e) { if (/action không hợp lệ: me/.test(e.message)) ME = { email: Auth.email, role: 'director', full: true, pic: 'Nguyen Ha', backend: 'expense-tuyen' }; else throw e; }
+  Auth.email = ME.email;
+  try { localStorage.setItem('mmh_me', JSON.stringify(ME)); } catch (e) {}
+  return ME;
+}
+function forgetMe() { ME = null; try { localStorage.removeItem('mmh_me'); localStorage.removeItem('mmh_inbox'); localStorage.removeItem('mmh_team'); } catch (e) {} }
+// HOD duyệt & đề xuất PO (cổng làm đúng như script gốc của file chi phí)
+async function teamInbox() { const d = await gw('xInbox'); try { localStorage.setItem('mmh_team', JSON.stringify(Object.assign({ at: Date.now() }, d))); } catch (e) {} return d; }
+function cachedTeam() { try { return JSON.parse(localStorage.getItem('mmh_team') || 'null'); } catch (e) { return null; } }
+async function hodDecide(backend, decisions) { return gw('xHodDecide', { backend, decisions }); }
+async function poInfo() { return gw('xPoInfo'); }
+async function poAdd(payload) { return gw('xPoAdd', payload); }
+// Quản lý người dùng (Director): mã cá nhân chỉ lưu dạng băm SHA-256
+const USERS_RANGE = "'Nguoi dung'!A2:G60";
+async function usersList() { const v = await gw('read', { backend: CFG.rules.backend, range: USERS_RANGE }); return (v || []).map((r, i) => ({ row: i + 2, email: r[0], pic: r[1], role: r[2], backend: r[3], hash: r[4], date: r[5], note: r[6] })).filter(u => u.email); }
+function newCode() {
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789', b = new Uint8Array(12); crypto.getRandomValues(b);
+  return Array.from(b, x => A[x % A.length]).join('').replace(/(.{4})(?!$)/g, '$1-');
+}
+async function sha256Hex(s) { const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return Array.from(new Uint8Array(d), b => ('0' + b.toString(16)).slice(-2)).join(''); }
+async function userIssue(row) {
+  const code = newCode(), h = await sha256Hex(code), t = nowVN();
+  await gw('put', { backend: CFG.rules.backend, range: "'Nguoi dung'!E" + row + ':F' + row, values: [[h, t.date + ' ' + t.time]] });
+  await gw('usersReload');
+  return code;
+}
+async function userRevoke(row) { await gw('put', { backend: CFG.rules.backend, range: "'Nguoi dung'!E" + row + ':F' + row, values: [['', '']] }); await gw('usersReload'); }
 
 // ---------------- tiện ích ----------------
 function normEmail(e) { return String(e || '').toLowerCase().trim().replace('@' + CFG.altDomain, '@' + CFG.primaryDomain); }
