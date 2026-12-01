@@ -52,7 +52,6 @@ Nút "⚠ Cần xem kỹ" lọc các đề xuất có rủi ro; app hỏi lại 
 ## Số trên biểu tượng app & thông báo
 - Số đề xuất chờ duyệt hiện trên tiêu đề tab và trên biểu tượng app đã cài/ghim (máy tính Chrome/Edge; iPhone cần bật 🔔).
 - App tự kiểm tra lại mỗi 5 phút khi đang mở; có đề xuất mới thì hiện thông báo (bấm 🔔 để cho phép).
-- Email duyệt/từ chối gửi kèm bản sao (BCC) cho người duyệt — tắt trong ⚙.
 
 ## Mã nguồn
 ```

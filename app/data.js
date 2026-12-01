@@ -4,7 +4,7 @@
 // Logic duyệt giống script gốc: kiểm tra lại trạng thái → GHI SHEET TRƯỚC → gửi email SAU.
 // ============================================================
 
-const APP_VERSION = 20;
+const APP_VERSION = 21;
 const CFG = {
   approvers: ['nt.ha@manimedicalhanoi.com'],
   primaryDomain: 'manimedicalhanoi.com',
@@ -135,9 +135,7 @@ function q(title) { return "'" + title.replace(/'/g, "''") + "'"; }
 // ---------------- gửi email (qua cổng) ----------------
 async function sendMail(to, cc, subject, html, opt) {
   if (!to.length) throw new Error('không có người nhận');
-  // Bản sao (BCC) cho người duyệt để email kết quả hiện trong hộp thư đến của họ — tắt bằng ⚙ (mmh_copy = 'off')
-  const bcc = store('mmh_copy') === 'off' ? [] : [Auth.email];
-  return gw('mail', Object.assign({ to, cc, bcc, subject, html, senderName: 'MMH Approval', replyTo: Auth.email }, opt || {}));
+  return gw('mail', Object.assign({ to, cc, subject, html, senderName: 'MMH Approval', replyTo: Auth.email }, opt || {}));
 }
 function nowVN() {
   const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })

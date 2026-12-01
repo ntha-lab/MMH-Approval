@@ -13,8 +13,8 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="config.js?v=20"></script>
-<script src="data.js?v=20"></script>
+<script src="config.js?v=21"></script>
+<script src="data.js?v=21"></script>
 <style>
 :root{
   --bg:#f3f5f8;--card:#fff;--ink:#0f1b2d;--mute:#5d6b7e;--line:#e3e8ef;--soft:#f7f9fb;
@@ -260,10 +260,9 @@ function setup(err){
     +'<p class="note">Chỉ làm một lần trên mỗi máy.</p>'+(err?'<p style="color:var(--bad);font-size:14px">'+esc(err)+'</p>':'')
     +'<label for="u">Địa chỉ cổng chung (MMH Gateway)</label><input id="u" value="'+esc(apiUrl())+'" placeholder="https://script.google.com/macros/s/…/exec">'
     +'<label for="k">Mã truy cập</label><input id="k" type="password" autocomplete="current-password" value="'+esc(store('mmh_key'))+'">'
-    +'<label style="display:flex;gap:10px;align-items:center;font-weight:500"><input type="checkbox" id="cp" style="width:20px;height:20px" '+(store('mmh_copy')==='off'?'':'checked')+'> Gửi bản sao email duyệt / từ chối cho tôi</label>'
     +'<button class="bb" type="submit">Lưu và mở</button></form>';
 }
-function saveSetup(e){e.preventDefault();store('mmh_copy',document.getElementById('cp').checked?'on':'off');store('mmh_api',document.getElementById('u').value.trim());store('mmh_key',document.getElementById('k').value.trim());load();}
+function saveSetup(e){e.preventDefault();store('mmh_api',document.getElementById('u').value.trim());store('mmh_key',document.getElementById('k').value.trim());load();}
 
 /* ---------- load ---------- */
 function load(){
@@ -538,7 +537,7 @@ function install(){
 }
 showInst();
 (function(){var b=document.getElementById('nbtn');if(b)b.hidden=notifState()!=='default'||(IOS&&!standalone());})();
-if(typeof APP_VERSION==='undefined'||APP_VERSION!==20){var rl=0;try{rl=+sessionStorage.getItem('mmh_rl')||0;sessionStorage.setItem('mmh_rl',rl+1);}catch(e){rl=1;}
+if(typeof APP_VERSION==='undefined'||APP_VERSION!==21){var rl=0;try{rl=+sessionStorage.getItem('mmh_rl')||0;sessionStorage.setItem('mmh_rl',rl+1);}catch(e){rl=1;}
   if(rl<1){toast('App vừa có bản mới — đang tải lại…');setTimeout(function(){location.reload();},800);}}
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){});}
 load();
