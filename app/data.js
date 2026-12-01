@@ -4,7 +4,7 @@
 // Logic duyệt giống script gốc: kiểm tra lại trạng thái → GHI SHEET TRƯỚC → gửi email SAU.
 // ============================================================
 
-const APP_VERSION = 29;
+const APP_VERSION = 30;
 const CFG = {
   approvers: ['nt.ha@manimedicalhanoi.com'],
   primaryDomain: 'manimedicalhanoi.com',
@@ -83,15 +83,44 @@ const CFG = {
 // ---------------- gọi cổng chung ----------------
 function store(k, v) { try { if (v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); } catch (e) { return ''; } }
 function apiUrl() { return store('mmh_api') || window.MMH_API_URL || ''; }
+// Gọi cổng chung. Tối đa GW_MAX lệnh chạy cùng lúc (Google chặn khi quá nhiều kết nối đồng thời → "Failed to fetch").
+// Lệnh chỉ ĐỌC tự thử lại khi mất kết nối / cổng quá tải; lệnh ghi / gửi mail KHÔNG thử lại (tránh ghi trùng).
+const GW_MAX = 4, GW_READ = ['me', 'backends', 'tabs', 'read', 'rows', 'find', 'formulas', 'profiles', 'xInbox', 'xRefs', 'xPoInfo', 'usersReload'];
+let gwRunning = 0; const gwQueue = [];
+function gwSlot() { return new Promise(res => { if (gwRunning < GW_MAX) { gwRunning++; res(); } else gwQueue.push(res); }); }
+function gwDone() { const n = gwQueue.shift(); if (n) n(); else gwRunning--; }
+const sleepMs = ms => new Promise(r => setTimeout(r, ms));
+async function gwOnce(body) {
+  await gwSlot();
+  try {
+    const r = await fetch(apiUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+    const t = await r.text();
+    let j; try { j = JSON.parse(t); } catch (e) { const err = new Error('Cổng chung đang bận (trả về trang lỗi ' + r.status + ')'); err.net = true; throw err; }
+    return j;
+  } catch (e) { if (e instanceof TypeError || /Failed to fetch|NetworkError|Load failed/i.test(e.message)) e.net = true; throw e; }
+  finally { gwDone(); }
+}
 async function gw(action, body) {
   body = Object.assign({ action: action, key: store('mmh_key') }, body || {});
-  const r = await fetch(apiUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
-  const j = await r.json();
+  const read = GW_READ.indexOf(action) >= 0 || (action === 'batch' && (body.requests || []).every(q => GW_READ.indexOf(q.action) >= 0));
+  let j, last;
+  for (let i = 0; i < (read ? 3 : 1); i++) {
+    try { j = await gwOnce(body); last = null; break; }
+    catch (e) { last = e; if (!e.net) break; await sleepMs(700 * (i + 1) + Math.random() * 400); }
+  }
+  if (last) throw new Error(last.net ? 'Không kết nối được cổng chung (' + last.message + '). Kiểm tra mạng rồi bấm Làm mới.' : last.message);
   if (!j.ok) throw new Error(j.error || 'Lỗi không rõ');
   return j.data;
 }
-// Gọi nhiều lệnh CÙNG LÚC (mỗi lệnh 1 request) — nhanh hơn 'batch' vì cổng chạy song song; kết quả dạng [{ok, data|error}] như batch
-async function gwAll(reqs) { return Promise.all(reqs.map(q => gw(q.action, q).then(d => ({ ok: true, data: d }), e => ({ ok: false, error: e.message || String(e) })))); }
+// Nhiều lệnh đọc: chạy song song (giới hạn GW_MAX); lệnh nào vẫn lỗi kết nối thì gom lại gửi 1 lần bằng 'batch' (cách cũ).
+async function gwAll(reqs) {
+  const res = await Promise.all(reqs.map(q => gw(q.action, q).then(d => ({ ok: true, data: d }), e => ({ ok: false, error: e.message || String(e), net: /kết nối được cổng/.test(e.message) }))));
+  const bad = res.map((r, i) => r.net ? i : -1).filter(i => i >= 0);
+  if (bad.length) {
+    try { const b = await gw('batch', { requests: bad.map(i => reqs[i]) }); bad.forEach((i, k) => { res[i] = b[k]; }); } catch (e) {}
+  }
+  return res;
+}
 const Auth = { email: 'nt.ha@manimedicalhanoi.com' }; // người đang dùng (lấy từ cổng: action 'me'); email gửi đi vẫn từ tài khoản Director chạy cổng
 
 // ---------------- NGƯỜI DÙNG & PHÂN QUYỀN ----------------
@@ -113,8 +142,8 @@ async function teamInbox() {
   let keys = null; try { keys = JSON.parse(localStorage.getItem('mmh_team_keys') || 'null'); } catch (e) {}
   const refsP = gw('xRefs').catch(e => (/action không hợp lệ/.test(e.message) ? null : Promise.reject(e)));
   if (!keys) { const r = await refsP; if (!r) return teamInboxOld(); keys = r.backends; }
-  const parts = await Promise.all(keys.map(k => gw('xInbox', { backends: [k], history: true, actual: true })
-    .catch(e => ({ hod: [], mine: [], done: [], history: [], act: [], errors: [k + ': ' + e.message] }))));
+  const pr = await gwAll(keys.map(k => ({ action: 'xInbox', backends: [k], history: true, actual: true })));
+  const parts = pr.map((r, i) => r.ok ? r.data : { hod: [], mine: [], done: [], history: [], act: [], errors: [keys[i] + ': ' + r.error] });
   const refs = await refsP;
   if (!refs) return teamInboxOld();
   try { localStorage.setItem('mmh_team_keys', JSON.stringify(refs.backends)); } catch (e) {}
