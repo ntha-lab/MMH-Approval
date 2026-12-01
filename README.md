@@ -53,6 +53,13 @@ App tự đối chiếu ngầm và **chỉ đưa ra điểm bất thường**: �
 - So với các khoản cùng nhóm (KOL/báo cáo viên, khách sạn, sự kiện, vé máy bay…) đã duyệt 13 tháng qua; nếu cao nhất và vượt trung vị >30%
   thì báo ⚠ và hiện 3 khoản tương tự gần nhất để tham khảo.
 
+## 🧾 Thực tế vs duyệt · 📊 Tổng quan (Director: tất cả · HOD: nhóm mình)
+- **Thực tế**: chứng từ Director đã duyệt (13 tháng) — so Amount Approval (AJ) với Actual Amount (V):
+  ⛔ thực tế **vượt** duyệt · 🔽 tiêu **ít hơn** (cũng cần review) · ⏰ **quá ngày cần** (N) mà chưa nhập thực tế; kèm tình trạng
+  thanh toán (Z), chứng từ gốc (AA), kế toán (AB). Bấm vào dòng để xem từng dòng chi phí.
+- **Tổng quan**: theo nhóm HOD → thành viên: đã duyệt, thực tế, chênh lệch, đang chờ duyệt, quá hạn, loại chi phí nhiều nhất;
+  chọn tháng này / tháng trước / quý / năm tài chính / 13 tháng (theo tháng ghi nhận AM).
+
 ## Số trên biểu tượng app & thông báo
 - Số đề xuất chờ duyệt hiện trên tiêu đề tab và trên biểu tượng app đã cài/ghim (máy tính Chrome/Edge; iPhone cần bật 🔔).
 - App tự kiểm tra lại mỗi 5 phút khi đang mở; có đề xuất mới thì hiện thông báo (bấm 🔔 để cho phép).

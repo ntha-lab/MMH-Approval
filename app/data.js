@@ -4,7 +4,7 @@
 // Logic duyệt giống script gốc: kiểm tra lại trạng thái → GHI SHEET TRƯỚC → gửi email SAU.
 // ============================================================
 
-const APP_VERSION = 27;
+const APP_VERSION = 28;
 const CFG = {
   approvers: ['nt.ha@manimedicalhanoi.com'],
   primaryDomain: 'manimedicalhanoi.com',
@@ -113,13 +113,13 @@ async function teamInbox() {
   let keys = null; try { keys = JSON.parse(localStorage.getItem('mmh_team_keys') || 'null'); } catch (e) {}
   const refsP = gw('xRefs').catch(e => (/action không hợp lệ/.test(e.message) ? null : Promise.reject(e)));
   if (!keys) { const r = await refsP; if (!r) return teamInboxOld(); keys = r.backends; }
-  const parts = await Promise.all(keys.map(k => gw('xInbox', { backends: [k], history: true })
-    .catch(e => ({ hod: [], mine: [], done: [], history: [], errors: [k + ': ' + e.message] }))));
+  const parts = await Promise.all(keys.map(k => gw('xInbox', { backends: [k], history: true, actual: true })
+    .catch(e => ({ hod: [], mine: [], done: [], history: [], act: [], errors: [k + ': ' + e.message] }))));
   const refs = await refsP;
   if (!refs) return teamInboxOld();
   try { localStorage.setItem('mmh_team_keys', JSON.stringify(refs.backends)); } catch (e) {}
-  const d = { hod: [], mine: [], done: [], errors: [], history: [] };
-  parts.forEach(p => { ['hod', 'mine', 'done', 'errors', 'history'].forEach(f => { d[f] = d[f].concat(p[f] || []); }); });
+  const d = { hod: [], mine: [], done: [], errors: [], history: [], act: [] };
+  parts.forEach(p => { ['hod', 'mine', 'done', 'errors', 'history', 'act'].forEach(f => { d[f] = d[f].concat(p[f] || []); }); });
   if (refs.error) d.errors.push(refs.error);
   try { d.reviews = teamReview(d, refs); } catch (e) { d.reviews = {}; d.errors.push('Rà soát: ' + e.message); }
   delete d.history;

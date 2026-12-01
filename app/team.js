@@ -4,15 +4,15 @@
 // Dùng chung tiện ích của index.html (esc, toast, vnd, short, col, ini, store, PAGE …).
 // ============================================================
 var TEAM = null, TEAM_STALE = false, PO = null, PO_RID = '', HODSEL = {};
-var TEAM_PAGES = { hod: 1, mine: 1, po: 1, users: 1 };
+var TEAM_PAGES = { hod: 1, mine: 1, po: 1, users: 1, actual: 1, overview: 1 }, ACTF = 'over', ACTPIC = '', ACTOPEN = {}, OVP = 'fy';
 
 function isDir() { return !!(ME && ME.full); }
 function navHtml() {
   if (!ME) return '';
   var t = TEAM || cachedTeam() || {}, nHod = (t.hod || []).filter(function (x) { return x.canHod; }), nDocs = docsOf(nHod).length;
   var items = isDir()
-    ? [['inbox', '👑 Director duyệt', DATA && DATA.pending ? DATA.pending.length : ''], ['hod', '🧑‍💼 HOD duyệt', nDocs || ''], ['mine', '📄 PO của tôi', ''], ['po', '＋ Đề xuất PO', ''], ['users', '👥 Người dùng', '']]
-    : [['hod', '🧑‍💼 Chờ tôi duyệt', nDocs || ''], ['mine', '📄 PO của tôi', ''], ['po', '＋ Đề xuất PO', '']];
+    ? [['inbox', '👑 Director duyệt', DATA && DATA.pending ? DATA.pending.length : ''], ['hod', '🧑‍💼 HOD duyệt', nDocs || ''], ['actual', '🧾 Thực tế', nAct() || ''], ['overview', '📊 Tổng quan', ''], ['mine', '📄 PO của tôi', ''], ['po', '＋ Đề xuất PO', ''], ['users', '👥 Người dùng', '']]
+    : [['hod', '🧑‍💼 Chờ tôi duyệt', nDocs || ''], ['actual', '🧾 Thực tế', nAct() || ''], ['overview', '📊 Tổng quan', ''], ['mine', '📄 PO của tôi', ''], ['po', '＋ Đề xuất PO', '']];
   return '<div class="wrap nav">' + items.map(function (i) {
     return '<button class="' + (PAGE === i[0] || (i[0] === 'inbox' && PAGE === 'rules') ? 'on' : '') + '" onclick="go(\'' + i[0] + '\')">' + i[1] + (i[2] !== '' ? '<b>' + i[2] + '</b>' : '') + '</button>';
   }).join('') + '<span class="me">' + esc(ME.name || ME.pic || '') + ' · ' + (isDir() ? 'Director' : 'HOD') + '</span></div>';
@@ -22,7 +22,7 @@ function go(p) {
   if (p === 'inbox') { PAGE = 'inbox'; paintNav(); load(); return; }
   if (p === 'rules') { rulesView(); return; }
   PAGE = p; paintNav(); document.getElementById('bulk').hidden = true;
-  if (p === 'hod' || p === 'mine') teamLoad(); else if (p === 'po') poView(); else if (p === 'users') usersView();
+  if (p === 'hod' || p === 'mine' || p === 'actual' || p === 'overview') teamLoad(); else if (p === 'po') poView(); else if (p === 'users') usersView();
 }
 
 // ---------- dữ liệu HOD / PO của tôi ----------
@@ -33,7 +33,7 @@ function teamLoad() {
   return teamInbox().then(function (d) {
     TEAM = d; TEAM_STALE = false; sync(); paintNav();
     if (!isDir()) badge({ pending: docsOf(d.hod.filter(function (x) { return x.canHod; })).map(function (g) { return { source: 'expense', id: g.key, pic: g.pic, desc: g.lines[0].desc }; }) });
-    if (PAGE === 'hod' || PAGE === 'mine') teamRender();
+    if (PAGE === 'hod' || PAGE === 'mine' || PAGE === 'actual' || PAGE === 'overview') teamRender();
     if (d.errors && d.errors.length) toast('Không đọc được: ' + d.errors.join('; '), true);
   }).catch(function (e) { TEAM_STALE = false; sync(); toast(e.message || String(e), true); });
 }
@@ -43,7 +43,7 @@ function docsOf(list) {
   return order.map(function (k) { return m[k]; });
 }
 function sumCur(lines, f) { var t = {}; lines.forEach(function (l) { t[l.cur] = (t[l.cur] || 0) + (Number(l[f]) || 0); }); return Object.keys(t).filter(function (c) { return t[c]; }).map(function (c) { return Math.round(t[c]).toLocaleString('vi-VN') + ' ' + c; }).join(' + ') || '0'; }
-function teamRender() { if (PAGE === 'hod') hodRender(); else if (PAGE === 'mine') mineRender(); }
+function teamRender() { if (PAGE === 'hod') hodRender(); else if (PAGE === 'mine') mineRender(); else if (PAGE === 'actual') actualRender(); else if (PAGE === 'overview') overviewRender(); }
 
 // ---------- HOD duyệt ----------
 function hodRender() {
@@ -230,3 +230,126 @@ function usersRevoke(row) {
   var u = USERS.filter(function (x) { return x.row === row; })[0]; if (!u || !confirm('Thu hồi mã của ' + u.email + '? Người này sẽ không mở được app nữa.')) return;
   userRevoke(row).then(function () { toast('Đã thu hồi mã của ' + u.email); usersView(); }).catch(function (e) { toast(e.message || String(e), true); });
 }
+
+// ---------- 🧾 THỰC TẾ so với PHÊ DUYỆT ----------
+// Chứng từ Director đã duyệt (13 tháng): so Amount Approval (AJ) với Actual Amount (V, phần AFTER PURCHASE).
+//   vượt duyệt ⛔ · tiêu ít hơn 🔽 (cũng cần review) · quá ngày cần (N) mà chưa có thực tế ⏰
+var EXP_CODE = { '19': 'Lương bổ sung / tài trợ', '29': 'Tổ chức sự kiện', '31': 'Quảng cáo online', '33': 'POSM / ấn phẩm', '34': 'Nghiên cứu thị trường', '36': 'Vật tư workshop',
+  '39': 'Công tác (VN)', '41': 'Vé máy bay', '56': 'Thiết bị / đồng phục / khám SK', '57': 'Chi phí khác / tiếp khách', '60': 'Đi lại / vận chuyển', '6': 'Đồng phục (G&A)', '18': 'Chi phí khác (G&A)', '27': 'Phần mềm' };
+function actRows() {
+  return ((TEAM && TEAM.act) || []).map(function (a) { return { backend: a[0], row: a[1], docNo: a[2], docType: a[3], pic: a[4], hod: a[5], date: a[6], required: a[7], month: String(a[8] || ''), desc: a[9],
+    cur: String(a[10] || 'VND').toUpperCase(), est: +a[11] || 0, apr: +a[12] || 0, act: +a[13] || 0, actQty: a[14], actPrice: +a[15] || 0, payReq: a[16], pay: a[17], hard: a[18], acc: a[19], code: String(a[20] || ''), stage: a[21] }; });
+}
+function dmy(s) { var m = String(s || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if (!m) return null; var d = new Date(+m[3], m[2] - 1, +m[1]); return d.getMonth() === m[2] - 1 ? d : null; }
+function actDocs() {
+  var today = new Date(); today.setHours(0, 0, 0, 0);
+  var m = {}, order = [];
+  actRows().filter(function (l) { return l.stage === 'dir'; }).forEach(function (l) { var k = l.backend + '|' + l.docNo; if (!m[k]) { m[k] = { key: k, backend: l.backend, docNo: l.docNo, docType: l.docType, pic: l.pic, hod: l.hod, date: l.date, cur: l.cur, lines: [] }; order.push(k); } m[k].lines.push(l); });
+  return order.map(function (k) {
+    var d = m[k], req = null;
+    d.apr = d.lines.reduce(function (s, l) { return s + (l.apr || l.est); }, 0);
+    d.act = d.lines.reduce(function (s, l) { return s + l.act; }, 0);
+    d.miss = d.lines.filter(function (l) { return !(l.act > 0); });
+    d.lines.forEach(function (l) { var r = dmy(l.required) || dmy(l.date); if (r && (!req || r > req)) req = r; });
+    d.req = req; d.reqText = req ? ('0' + req.getDate()).slice(-2) + '/' + ('0' + (req.getMonth() + 1)).slice(-2) + '/' + req.getFullYear() : '';
+    d.late = req ? Math.round((today - req) / 864e5) : 0;
+    var tol = Math.max(1000, d.apr * 0.001);
+    d.diff = d.act - d.apr;
+    d.st = d.act > d.apr + tol ? 'over' : !d.miss.length && d.act < d.apr - tol ? 'under' : d.miss.length && d.late > 0 ? 'late' : d.miss.length ? 'wait' : 'ok';
+    d.sev = d.st === 'over' && (d.diff > d.apr * 0.1 || d.diff > 2e6) ? 'high' : d.st === 'over' ? 'mid' : d.st === 'late' && d.late > 30 ? 'high' : '';
+    return d;
+  });
+}
+function nAct() { if (!TEAM || !TEAM.act) return 0; return actDocs().filter(function (d) { return d.st === 'over' || d.st === 'late'; }).length; }
+function money0(n, cur) { return Math.round(n).toLocaleString('vi-VN') + ' ' + (cur || 'VND'); }
+function actualRender() {
+  var docs = actDocs(), cnt = function (st) { return docs.filter(function (d) { return d.st === st; }); };
+  var over = cnt('over'), under = cnt('under'), late = cnt('late'), ok = cnt('ok'), wait = cnt('wait');
+  var sum = function (L, f) { return L.reduce(function (s, d) { return s + (d.cur === 'VND' ? f(d) : 0); }, 0); };
+  var card = function (k, icon, lb, L, sub, c) { return '<div class="kpi click' + (ACTF === k ? ' kon' : '') + '" onclick="ACTF=\'' + k + '\';actualRender()"><span class="bar" style="background:' + c + '"></span><div class="lb">' + icon + ' ' + lb + '</div><div class="v">' + L.length + '</div><div class="s">' + sub + '</div></div>'; };
+  var pics = {}; docs.forEach(function (d) { pics[d.pic] = 1; });
+  var L = (ACTF === 'all' ? docs : cnt(ACTF)).filter(function (d) { return !ACTPIC || d.pic === ACTPIC; });
+  L.sort(ACTF === 'late' ? function (a, b) { return b.late - a.late; } : function (a, b) { return Math.abs(b.diff) - Math.abs(a.diff); });
+  var h = '<section class="team"><div class="thead"><h2>🧾 Thực tế so với phê duyệt</h2><span class="note">' + docs.length + ' chứng từ Director đã duyệt trong 13 tháng' + (isDir() ? '' : ' · nhóm của bạn') + '</span><button class="btn" onclick="teamLoad()">↻ Làm mới</button></div>'
+    + '<p class="help">So <b>số tiền duyệt</b> (Amount Approval – cột AJ) với <b>số thực tế</b> (Actual Amount – cột V, phần AFTER PURCHASE) của từng chứng từ. '
+    + '<b>Tiêu ít hơn</b> cũng cần xem lại (ước tính dư, tách khoản, hoặc chưa nhập đủ). <b>Quá ngày cần</b>: đã qua ngày cần (cột N) mà dòng chưa có số thực tế.</p>'
+    + '<div class="kpis k4">' + card('over', '⛔', 'Thực tế VƯỢT duyệt', over, over.length ? 'vượt tổng ' + short(sum(over, function (d) { return d.diff; })) + ' ₫' : 'không có', 'var(--bad)')
+    + card('under', '🔽', 'Tiêu ÍT HƠN duyệt', under, under.length ? 'thấp hơn tổng ' + short(-sum(under, function (d) { return d.diff; })) + ' ₫' : 'không có', 'var(--warn)')
+    + card('late', '⏰', 'Quá ngày cần, CHƯA có thực tế', late, late.length ? 'đang treo ' + short(sum(late, function (d) { return d.apr; })) + ' ₫ đã duyệt' : 'không có', '#7c3aed')
+    + card('ok', '✅', 'Khớp phê duyệt', ok, wait.length + ' chứng từ chưa tới ngày cần', 'var(--ok)') + '</div>'
+    + '<div class="tb"><div class="seg">' + [['over', 'Vượt'], ['under', 'Ít hơn'], ['late', 'Quá hạn'], ['wait', 'Chưa tới hạn'], ['ok', 'Khớp'], ['all', 'Tất cả']].map(function (x) { return '<button class="' + (ACTF === x[0] ? 'on' : '') + '" onclick="ACTF=\'' + x[0] + '\';actualRender()">' + x[1] + '</button>'; }).join('') + '</div>'
+    + '<select class="sel" onchange="ACTPIC=this.value;actualRender()"><option value="">Mọi PIC</option>' + Object.keys(pics).sort().map(function (p) { return '<option' + (p === ACTPIC ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') + '</select></div>';
+  if (!L.length) h += '<div class="empty"><b>Không có chứng từ nào ở mục này</b></div>';
+  else h += '<div class="tbx"><table class="grid"><thead><tr><th>Chứng từ</th><th>PIC · Nhóm</th><th>Ngày cần</th><th class="num">Duyệt</th><th class="num">Thực tế</th><th class="num">Chênh lệch</th><th>Thanh toán · Chứng từ</th></tr></thead><tbody>'
+    + L.map(function (d) {
+      var pct = d.apr ? Math.round(100 * d.diff / d.apr) : 0, l0 = d.lines[0], k = d.key.replace(/'/g, "\\'");
+      var diff = d.st === 'late' || d.st === 'wait' ? '<span class="note">chưa có thực tế (' + d.miss.length + '/' + d.lines.length + ' dòng)</span>'
+        : '<b style="color:' + (d.diff > 0 ? 'var(--bad)' : d.diff < 0 ? 'var(--warn)' : 'var(--ok)') + '">' + (d.diff > 0 ? '+' : '') + Math.round(d.diff).toLocaleString('vi-VN') + '</b><div class="note">' + (d.diff > 0 ? '+' : '') + pct + '%</div>';
+      var tag = d.st === 'over' ? '<span class="rk ' + (d.sev || 'mid') + '">⛔ Vượt duyệt</span>' : d.st === 'under' ? '<span class="rk mid">🔽 Ít hơn</span>' : d.st === 'late' ? '<span class="rk ' + (d.sev || 'mid') + '">⏰ Quá ' + d.late + ' ngày</span>' : d.st === 'ok' ? '<span class="rk low">✓ Khớp</span>' : '<span class="rk wait">Chưa tới hạn</span>';
+      var h2 = '<tr class="r" onclick="ACTOPEN[\'' + k + '\']=!ACTOPEN[\'' + k + '\'];actualRender()"><td class="no"><span class="type expense">₫ ' + esc(d.docType) + '</span><div class="dn">' + noHtml(d.docNo) + '</div>' + tag + '</td>'
+        + '<td><span class="av"><i style="background:' + col(d.pic) + '">' + esc(ini(d.pic)) + '</i>' + esc(d.pic) + '</span><div class="note">' + esc(hodName(d.hod)) + '</div></td>'
+        + '<td>' + esc(d.reqText) + '</td><td class="num">' + money0(d.apr, d.cur) + '</td><td class="num">' + (d.act ? money0(d.act, d.cur) : '<span class="note">—</span>') + '</td><td class="num">' + diff + '</td>'
+        + '<td>' + payTags(d) + '</td></tr>';
+      if (ACTOPEN[d.key]) h2 += '<tr class="det"><td colspan="7"><table class="lines" style="min-width:720px"><tr><th>Dòng</th><th>Nội dung</th><th style="text-align:right">Duyệt</th><th style="text-align:right">Thực tế (SL × đơn giá)</th><th style="text-align:right">Chênh</th><th>Đề nghị TT</th><th>TT · CT · KT</th></tr>'
+        + d.lines.map(function (l) { var df = l.act ? l.act - (l.apr || l.est) : null;
+          return '<tr' + (df > 0 ? ' class="ovl"' : '') + '><td>' + l.row + '</td><td>' + esc(l.desc) + '</td><td style="text-align:right">' + money0(l.apr || l.est, l.cur) + '</td><td style="text-align:right">' + (l.act ? money0(l.act, l.cur) + '<div class="note">' + esc(l.actQty) + ' × ' + Math.round(l.actPrice).toLocaleString('vi-VN') + '</div>' : '<span class="note">chưa nhập</span>') + '</td>'
+            + '<td style="text-align:right">' + (df === null ? '' : (df > 0 ? '+' : '') + Math.round(df).toLocaleString('vi-VN')) + '</td><td>' + esc(l.payReq) + '</td><td class="note">' + esc([l.pay || '—', l.hard || '—', l.acc || '—'].join(' · ')) + '</td></tr>'; }).join('')
+        + '</table><div style="margin-top:8px" class="note">File: ' + esc(d.backend) + ' · Ngày đề xuất ' + esc(d.date) + '</div></td></tr>';
+      return h2;
+    }).join('') + '</tbody></table></div>';
+  document.getElementById('main').innerHTML = h + '<div class="spacer"></div></section>';
+}
+function payTags(d) {
+  var all = function (f, v) { return d.lines.every(function (l) { return String(l[f] || '').toLowerCase() === v; }); };
+  return '<div class="steps"><span class="' + (all('pay', 'done') ? 'ok' : '') + '" title="Z - Status of payment to supplier">Thanh toán</span><span class="' + (all('hard', 'done') ? 'ok' : '') + '" title="AA - Hard document received">Chứng từ</span><span class="' + (all('acc', 'confirm') ? 'ok' : d.lines.some(function (l) { return /request/i.test(l.acc); }) ? 'no' : '') + '" title="AB - Approval document by Accountant">Kế toán</span></div>';
+}
+
+// ---------- 📊 TỔNG QUAN theo NHÓM → THÀNH VIÊN ----------
+function ymNow(off) { var d = new Date(); d.setMonth(d.getMonth() + (off || 0)); return d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2); }
+function ovRange() {
+  var d = new Date(), y = d.getFullYear(), mo = d.getMonth() + 1, q0 = Math.floor((mo - 1) / 3) * 3 + 1, fyY = mo >= 3 ? y : y - 1;
+  return { m: [ymNow(0), ymNow(0), 'Tháng này'], pm: [ymNow(-1), ymNow(-1), 'Tháng trước'], q: [y + ('0' + q0).slice(-2), y + ('0' + (q0 + 2)).slice(-2), 'Quý này'],
+    fy: [fyY + '03', (fyY + 1) + '02', 'Năm tài chính (từ 03/' + fyY + ')'], all: ['000000', '999999', '13 tháng gần nhất'] }[OVP];
+}
+function overviewRender() {
+  var R = ovRange(), rows = actRows().filter(function (l) { return l.month >= R[0] && l.month <= R[1]; });
+  var today = new Date(); today.setHours(0, 0, 0, 0);
+  var G = {}, gOrder = [];
+  rows.forEach(function (l) {
+    var g = hodName(l.hod), p = l.pic;
+    if (!G[g]) { G[g] = { name: g, m: {}, order: [] }; gOrder.push(g); }
+    var P = G[g].m[p]; if (!P) { P = G[g].m[p] = { pic: p, docs: {}, apr: 0, act: 0, actApr: 0, wait: 0, nwait: {}, late: 0, codes: {}, cur: l.cur }; G[g].order.push(p); }
+    P.docs[l.docNo] = 1;
+    if (l.stage === 'dir') {
+      var a = l.apr || l.est; P.apr += a; P.codes[l.code] = (P.codes[l.code] || 0) + a;
+      if (l.act > 0) { P.act += l.act; P.actApr += a; }
+      else { var r = dmy(l.required) || dmy(l.date); if (r && r < today) P.late++; }
+    } else if (l.stage === 'pend' || l.stage === 'hod') { P.wait += l.est; P.nwait[l.docNo] = 1; }
+  });
+  var tot = { apr: 0 }; gOrder.forEach(function (g) { G[g].order.forEach(function (p) { tot.apr += G[g].m[p].apr; }); });
+  var h = '<section class="team"><div class="thead"><h2>📊 Tổng quan chi phí theo nhóm</h2><span class="note">' + esc(R[2]) + ' · theo tháng ghi nhận chi phí (cột AM)' + (isDir() ? '' : ' · nhóm của bạn') + '</span><button class="btn" onclick="teamLoad()">↻ Làm mới</button></div>'
+    + '<div class="tb"><div class="seg">' + [['m', 'Tháng này'], ['pm', 'Tháng trước'], ['q', 'Quý này'], ['fy', 'Năm tài chính'], ['all', '13 tháng']].map(function (x) { return '<button class="' + (OVP === x[0] ? 'on' : '') + '" onclick="OVP=\'' + x[0] + '\';overviewRender()">' + x[1] + '</button>'; }).join('') + '</div></div>';
+  if (!gOrder.length) h += '<div class="empty"><b>Không có chi phí nào trong khoảng này</b></div>';
+  gOrder.sort(function (a, b) { return gSum(G[b], 'apr') - gSum(G[a], 'apr'); }).forEach(function (g) {
+    var grp = G[g], ps = grp.order.slice().sort(function (a, b) { return grp.m[b].apr - grp.m[a].apr; });
+    var gApr = gSum(grp, 'apr'), gAct = gSum(grp, 'act'), gActApr = gSum(grp, 'actApr'), gWait = gSum(grp, 'wait'), gLate = gSum(grp, 'late');
+    h += '<div class="doc"><div class="dh"><div><b class="dno">👥 Nhóm ' + esc(g) + '</b><div class="note">' + ps.length + ' thành viên · ' + (tot.apr ? Math.round(100 * gApr / tot.apr) : 0) + '% tổng đã duyệt</div></div>'
+      + '<div class="num"><b>' + short(gApr) + ' ₫</b><div class="note">đã duyệt</div></div></div>'
+      + '<div class="ovk"><div><span>Đã duyệt</span><b>' + short(gApr) + '</b></div><div><span>Thực tế (dòng đã nhập)</span><b>' + short(gAct) + '</b><i class="' + (gAct > gActApr ? 'up' : 'dn') + '">' + varTxt(gAct, gActApr) + '</i></div>'
+      + '<div><span>Đang chờ duyệt</span><b>' + short(gWait) + '</b></div><div><span>Quá hạn chưa có thực tế</span><b' + (gLate ? ' style="color:var(--bad)"' : '') + '>' + gLate + ' dòng</b></div></div>'
+      + '<div class="tbx" style="border:0"><table class="grid"><thead><tr><th>Thành viên</th><th class="num">Chứng từ</th><th style="min-width:180px">Đã duyệt</th><th class="num">Thực tế</th><th class="num">Chênh (so với duyệt)</th><th class="num">Đang chờ</th><th class="num">Quá hạn</th><th>Chi nhiều nhất</th></tr></thead><tbody>'
+      + ps.map(function (p) {
+        var P = grp.m[p], w = gApr ? Math.round(100 * P.apr / gApr) : 0, top = Object.keys(P.codes).sort(function (a, b) { return P.codes[b] - P.codes[a]; }).slice(0, 2);
+        return '<tr><td><span class="av"><i style="background:' + col(p) + '">' + esc(ini(p)) + '</i>' + esc(p) + '</span></td><td class="num">' + Object.keys(P.docs).length + '</td>'
+          + '<td><div class="ovbar"><i style="width:' + w + '%"></i></div><b>' + money0(P.apr, P.cur) + '</b></td><td class="num">' + (P.act ? money0(P.act, P.cur) : '—') + '</td>'
+          + '<td class="num">' + (P.actApr ? '<b style="color:' + (P.act > P.actApr ? 'var(--bad)' : P.act < P.actApr ? 'var(--warn)' : 'var(--ok)') + '">' + varTxt(P.act, P.actApr) + '</b>' : '—') + '</td>'
+          + '<td class="num">' + (P.wait ? money0(P.wait, P.cur) + '<div class="note">' + Object.keys(P.nwait).length + ' chứng từ</div>' : '—') + '</td>'
+          + '<td class="num">' + (P.late ? '<b style="color:var(--bad)">' + P.late + '</b>' : '—') + '</td>'
+          + '<td class="note">' + top.map(function (c) { return esc(EXP_CODE[c] || ('Mã ' + c)) + ' ' + short(P.codes[c]); }).join('<br>') + '</td></tr>';
+      }).join('') + '</tbody></table></div></div>';
+  });
+  h += '<p class="note">“Thực tế” và “Chênh” chỉ tính các dòng đã nhập số thực tế (cột V); “Quá hạn” = dòng đã duyệt, qua ngày cần mà chưa có thực tế. Bấm 🧾 Thực tế để xem chi tiết từng chứng từ.</p>';
+  document.getElementById('main').innerHTML = h + '<div class="spacer"></div></section>';
+}
+function gSum(g, f) { return g.order.reduce(function (s, p) { return s + (g.m[p][f] || 0); }, 0); }
+function varTxt(act, apr) { if (!apr) return ''; var d = act - apr; return (d > 0 ? '+' : d < 0 ? '−' : '') + short(Math.abs(d)) + ' (' + (d > 0 ? '+' : '') + Math.round(100 * d / apr) + '%)'; }

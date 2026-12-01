@@ -13,9 +13,9 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="config.js?v=27"></script>
-<script src="data.js?v=27"></script>
-<script src="team.js?v=27"></script>
+<script src="config.js?v=28"></script>
+<script src="data.js?v=28"></script>
+<script src="team.js?v=28"></script>
 <style>
 :root{
   --bg:#f3f5f8;--card:#fff;--ink:#0f1b2d;--mute:#5d6b7e;--line:#e3e8ef;--soft:#f7f9fb;
@@ -237,6 +237,13 @@ a.lk{color:var(--acc);font-size:13px;font-weight:600;text-decoration:none}
 @media(max-width:760px){.pl{grid-template-columns:1fr 1fr}.pl .pn{grid-row:auto;grid-column:1/-1;flex-direction:row;justify-content:space-between}.pl .d,.pl .e,.pl .y,.pl .s{grid-column:1/-1}
   .doc .dh{flex-direction:column}.doc .num{text-align:left}.nav .me{display:none}.thead h2{font-size:18px}}
 .sheet .code{font:700 26px/1.3 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;text-align:center;background:var(--soft);border:1px dashed var(--selline);border-radius:12px;padding:14px;margin:14px 0;user-select:all}
+.kpis.k4{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:12px}.kpi.kon{outline:2px solid var(--ink);outline-offset:1px}
+@media(max-width:900px){.kpis.k4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ovk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}
+.ovk div{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.ovk span{display:block;font-size:12px;color:var(--mute)}.ovk b{font-size:17px}.ovk i{display:block;font-style:normal;font-size:12px;font-weight:700}.ovk i.up{color:var(--bad)}.ovk i.dn{color:var(--warn)}
+@media(max-width:760px){.ovk{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ovbar{height:6px;background:var(--soft);border-radius:99px;overflow:hidden;margin-bottom:4px}.ovbar i{display:block;height:100%;background:var(--acc)}
 /* cài app */
 .ibtn[hidden]{display:none}
 .hd .ibtn{flex:none}
@@ -597,8 +604,8 @@ function askNotif(){
     else toast('Chưa được phép thông báo. Mở Cài đặt của máy → MMH Approval → Thông báo → Cho phép.',true);
     var b=document.getElementById('nbtn');if(b)b.hidden=notifState()!=='default';});
 }
-setInterval(function(){if(RUNNING||STALE||!apiUrl()||!store('mmh_key'))return;if(PAGE==='inbox')load();else if(PAGE==='hod'||PAGE==='mine')teamLoad();},5*60*1000);
-document.addEventListener('visibilitychange',function(){if(document.visibilityState!=='visible'||RUNNING)return;if(PAGE==='inbox'&&DATA&&DATA.at&&Date.now()-DATA.at>60*1000)load();else if((PAGE==='hod'||PAGE==='mine')&&TEAM&&!TEAM_STALE)teamLoad();});
+setInterval(function(){if(RUNNING||STALE||!apiUrl()||!store('mmh_key'))return;if(PAGE==='inbox')load();else if(PAGE==='hod'||PAGE==='mine'||PAGE==='actual'||PAGE==='overview')teamLoad();},5*60*1000);
+document.addEventListener('visibilitychange',function(){if(document.visibilityState!=='visible'||RUNNING)return;if(PAGE==='inbox'&&DATA&&DATA.at&&Date.now()-DATA.at>60*1000)load();else if((PAGE==='hod'||PAGE==='mine'||PAGE==='actual'||PAGE==='overview')&&TEAM&&!TEAM_STALE)teamLoad();});
 
 /* ---------- cài app ---------- */
 var PROMPT=null,UA=navigator.userAgent;
@@ -618,7 +625,7 @@ function install(){
 }
 showInst();
 (function(){var b=document.getElementById('nbtn');if(b)b.hidden=notifState()!=='default'||(IOS&&!standalone());})();
-if(typeof APP_VERSION==='undefined'||APP_VERSION!==27){var rl=0;try{rl=+sessionStorage.getItem('mmh_rl')||0;sessionStorage.setItem('mmh_rl',rl+1);}catch(e){rl=1;}
+if(typeof APP_VERSION==='undefined'||APP_VERSION!==28){var rl=0;try{rl=+sessionStorage.getItem('mmh_rl')||0;sessionStorage.setItem('mmh_rl',rl+1);}catch(e){rl=1;}
   if(rl<1){toast('App vừa có bản mới — đang tải lại…');setTimeout(function(){location.reload();},800);}}
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){});}
 load();
