@@ -4,7 +4,7 @@
 // Logic duyệt giống script gốc: kiểm tra lại trạng thái → GHI SHEET TRƯỚC → gửi email SAU.
 // ============================================================
 
-const APP_VERSION = 17;
+const APP_VERSION = 20;
 const CFG = {
   approvers: ['nt.ha@manimedicalhanoi.com'],
   primaryDomain: 'manimedicalhanoi.com',
@@ -39,7 +39,8 @@ const CFG = {
   rules: {                           // Sheet "MMH Approval Rules - Định mức chi phí" (backend approval-rules), theo Quy định MMH-002
     backend: 'approval-rules',
     tab: 'Dinh muc',
-    rankTab: 'Chuc danh',              // A PIC (tên như cột D file chi phí) · B Email · C Chức danh
+    rankTab: 'Chuc danh',
+    classTab: 'Phan loai',            // A Từ khoá trong nội dung (;) · B Mã loại chi phí đúng, bắt đầu bằng (;) · C Ghi chú              // A PIC (tên như cột D file chi phí) · B Email · C Chức danh
     head: ['Tên định mức', 'Từ khoá (có 1 trong các từ)', 'Và có thêm 1 trong các từ', 'Trừ khi có 1 trong các từ', 'Loại chi phí bắt đầu bằng (cột O)',
       'Chức danh', 'Đơn vị của dòng', 'Hạn mức', 'Tiền tệ', 'Áp dụng cho', 'Mức', 'Ghi chú / căn cứ'],
     rankHead: ['PIC (tên như cột D)', 'Email', 'Chức danh'],
@@ -134,7 +135,9 @@ function q(title) { return "'" + title.replace(/'/g, "''") + "'"; }
 // ---------------- gửi email (qua cổng) ----------------
 async function sendMail(to, cc, subject, html, opt) {
   if (!to.length) throw new Error('không có người nhận');
-  return gw('mail', Object.assign({ to, cc, subject, html, senderName: 'MMH Approval', replyTo: Auth.email }, opt || {}));
+  // Bản sao (BCC) cho người duyệt để email kết quả hiện trong hộp thư đến của họ — tắt bằng ⚙ (mmh_copy = 'off')
+  const bcc = store('mmh_copy') === 'off' ? [] : [Auth.email];
+  return gw('mail', Object.assign({ to, cc, bcc, subject, html, senderName: 'MMH Approval', replyTo: Auth.email }, opt || {}));
 }
 function nowVN() {
   const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
@@ -413,6 +416,8 @@ function curText(t) { return Object.keys(t).filter(k => t[k]).map(k => Math.roun
 function expenseItem(g, info) {
   const tot = curTotals(g.lines, 'approved'), est = curTotals(g.lines, 'est'), over = checkRules(g);
   return {
+    rv: { pic: g.pic, picEmail: g.picEmail, type: g.type, date: g.date, month: g.month, recMonth: g.recMonth, folder: g.folder,
+      lines: g.lines.map(l => ({ row: l.row, desc: l.desc, qty: l.qty, unit: l.unit, estPrice: l.estPrice, est: l.est, approved: l.approved, cur: l.cur, expType: l.expType, reqDate: l.reqDate })) },
     over: over.map(o => o.text), overLevel: over.some(o => o.block) ? 'block' : (over.length ? 'warn' : ''), overRows: over.map(o => o.row).filter(Boolean),
     source: 'expense', id: g.backend + '|' + g.doc, no: g.doc, backend: g.backend, pic: g.pic, when: g.recMonth || g.month, whenLabel: 'Ghi nhận',
     status: g.status, docType: g.type, desc: g.lines.map(l => l.desc).filter(Boolean).join(' · '), lineCount: g.lines.length,
@@ -528,6 +533,181 @@ async function saveRules(rows, oldCount, ranks, oldRanks) {
   res.forEach((r, i) => { if (!r.ok) throw new Error((i ? 'Chức danh: ' : 'Định mức: ') + r.error); });
   RULES = parseRules(rows); if (ranks) RANKS = parseRanks(ranks);
   return rows.length;
+}
+// ---------------- RÀ SOÁT TRƯỚC KHI DUYỆT (chi phí) ----------------
+// Chạy sau khi tải danh sách: đọc lịch sử đã duyệt của các file có đề xuất chờ + các chuyến công tác đã duyệt,
+// rồi chấm từng đề xuất. Mỗi điểm kiểm tra: lv 'high' (rủi ro cao) · 'mid' (cần xem) · 'info' (tham khảo) · 'ok'.
+const DEFAULT_CLASSES = [
+  ['vé máy bay; ve may bay; máy bay; may bay; flight', '41/', 'Vé máy bay'],
+  ['khách sạn; khach san; hotel', '39/; 29/', 'Khách sạn công tác (39) hoặc sự kiện (29)'],
+  ['công tác phí; cong tac phi; per diem', '39/', 'Công tác phí'],
+  ['taxi; grab; vận chuyển; van chuyen', '60/', 'Đi lại / vận chuyển'],
+  ['khám sức khỏe; khám sức khoẻ; kham suc khoe; đồng phục; dong phuc; laptop; máy tính', '56/', 'Thiết bị, đồng phục, khám sức khoẻ'],
+  ['booth; gian hàng; gian hang', '29/', 'Gian hàng sự kiện']
+];
+let CLASSES = [];
+function classReq() { const r = CFG.rules; return { action: 'read', backend: r.backend, range: q(r.classTab) + '!A2:C200' }; }
+function parseClasses(v) {
+  const out = (v || []).map(r => ({ kws: splitList(r[0]).map(kwRe), codes: splitList(r[1]).map(x => x.toLowerCase()), note: String(r[2] || '').trim() }))
+    .filter(c => c.kws.length && c.codes.length);
+  return out.length ? out : (v === DEFAULT_CLASSES ? [] : parseClasses(DEFAULT_CLASSES));
+}
+const STOP = new Set('chi phi cong tac lan thang cho va the cua tien thanh toan bo sung mua do ngay nam'.split(' '));
+function toks(s) { return new Set(fold(s).toLowerCase().split(/[^a-z0-9]+/).filter(t => t.length > 1 && !STOP.has(t) && !/^\d{1,2}$/.test(t))); }
+function simil(a, b) { const A = toks(a), B = toks(b); if (!A.size || !B.size) return 0; let n = 0; A.forEach(t => { if (B.has(t)) n++; }); return n / (A.size + B.size - n); }
+function monthsIn(s) { const m = fold(s).toLowerCase().match(/thang\s*0?(\d{1,2})(?!\d)/g) || []; return m.map(x => +x.replace(/\D/g, '')).filter(n => n >= 1 && n <= 12).sort().join(','); }
+function near(d0, y) { return d0 ? d0.getFullYear() + (y || 0) : new Date().getFullYear(); }
+// Khoảng ngày ghi trong nội dung: "11-14/6", "24/4-28/4", "21-23.09.25", "13-14/11/2026", "20251005-1009", "9-11.09 & 26-28.09"
+function tripRanges(desc, ref) {
+  const t = String(desc || ''), out = [];
+  const mk = (y, m, d) => { const x = new Date(y, m - 1, d); return x.getMonth() === m - 1 ? x : null; };
+  const yr = (y, m) => { if (y) return y < 100 ? 2000 + y : y; const r = ref || new Date(); let c = r.getFullYear(); const x = new Date(c, m - 1, 15);
+    if (x - r > 200 * 864e5) c--; else if (r - x > 200 * 864e5) c++; return c; };
+  let m;
+  const R2 = /(20\d{2})(\d{2})(\d{2})\s*-\s*(\d{2})(\d{2})(?!\d)/g;
+  while ((m = R2.exec(t))) { const a = mk(+m[1], +m[2], +m[3]), b = mk(+m[1], +m[4], +m[5]); if (a && b && b >= a) out.push([a, b]); }
+  const R1 = /(?<![\d\/.])(\d{1,2})(?:[\/.](\d{1,2}))?\s*-\s*(\d{1,2})[\/.](\d{1,2})(?:[\/.](\d{2,4}))?(?![\d\/])/g;
+  while ((m = R1.exec(t))) {
+    const m2 = +m[4], m1 = m[2] ? +m[2] : m2, y = yr(m[5] ? +m[5] : 0, m2);
+    const a = mk(m1 > m2 ? y - 1 : y, m1, +m[1]), b = mk(y, m2, +m[3]);
+    if (a && b && b >= a && (b - a) < 40 * 864e5) out.push([a, b]);
+  }
+  return out;
+}
+const dayN = r => Math.round((r[1] - r[0]) / 864e5) + 1;
+const fmtD = d => ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2);
+const isDayUnit = u => /^(ngay|day|days)$/.test(rankKey(u)), isNightUnit = u => /^(dem|night|nights)$/.test(rankKey(u));
+function parseAnyDate(s) { // dd/mm/yyyy; trả { d, bad } — bad = có chữ nhưng không phải ngày hợp lệ
+  s = String(s || '').trim(); if (!s) return {};
+  const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); if (!m) return { bad: true };
+  const d = new Date(+m[3], m[2] - 1, +m[1]); return d.getMonth() === m[2] - 1 ? { d } : { bad: true };
+}
+function ymOf(s) { s = String(s || ''); let m = s.match(/^(\d{4})(\d{2})$/); if (m) return +m[1] * 12 + (+m[2] - 1); m = s.match(/^(\d{1,2})\/(\d{4})$/); return m ? +m[2] * 12 + (+m[1] - 1) : null; }
+function histLines(backend, list) {
+  const G = expenseGroups(backend, list || []), out = [];
+  G.order.forEach(doc => { const g = G.map[doc], d = parseDMY(g.date);
+    g.lines.forEach(l => out.push({ doc, pic: g.pic, date: d, desc: l.desc, amt: l.approved, cur: l.cur, qty: l.qty, unit: l.unit })); });
+  return out;
+}
+function tripList(rows) {
+  const c = CFG.trip.col;
+  return (rows || []).map(x => ({ no: cell(x.v, c.NO), pic: cell(x.v, c.PIC), co: cell(x.v, c.CO), dest: cell(x.v, c.DEST),
+    a: parseDMY(cell(x.v, c.START)), b: parseDMY(cell(x.v, c.FINISH)) })).filter(t => t.a && t.b);
+}
+function samePerson(a, b) { a = rankKey(a); b = rankKey(b); return !!a && !!b && (a === b || a.split(' ').pop() === b.split(' ').pop() && (a.includes(' ') === b.includes(' '))); }
+function money0(n, cur) { return cur === 'VND' || !cur ? vndTxt(n) : n.toLocaleString('en-US') + ' ' + cur; }
+
+function reviewItem(x, H, trips, pendAll) {
+  const v = x.rv; if (!v) return null;
+  const C = [], add = (lv, t, d) => C.push({ lv, t, d: d || '' });
+  const d0 = parseDMY(v.date) || new Date(), recent = x.lines;
+  // 1. Định mức
+  if (x.over && x.over.length) x.over.forEach(o => add(x.overLevel === 'block' ? 'high' : 'mid', 'Vượt định mức chi phí', o));
+  else add('ok', 'Định mức chi phí', RULES.length ? 'Không dòng nào vượt định mức (chỉ so dòng tính theo ngày/đêm).' : 'Chưa có bảng định mức.');
+  // 2. Số ngày ghi trong nội dung ↔ số lượng
+  let dayIssue = false, anyRange = false;
+  v.lines.forEach(l => {
+    const R = tripRanges(l.desc, d0); if (!R.length) return; anyRange = true;
+    const days = R.reduce((s, r) => s + dayN(r), 0), q = money(l.qty), span = R.map(r => fmtD(r[0]) + '–' + fmtD(r[1])).join(', ');
+    if (isDayUnit(l.unit) && q > days) { dayIssue = true; add('high', 'Khai số ngày nhiều hơn lịch trình', 'Dòng ' + l.row + ': khai ' + q + ' ' + l.unit + ' nhưng chuyến ' + span + ' chỉ có ' + days + ' ngày.'); }
+    if (isNightUnit(l.unit) && q > days - R.length) { dayIssue = true; add('high', 'Khai số đêm nhiều hơn lịch trình', 'Dòng ' + l.row + ': khai ' + q + ' đêm nhưng chuyến ' + span + ' chỉ có ' + (days - R.length) + ' đêm.'); }
+  });
+  if (!dayIssue) add('ok', 'Số ngày / số đêm', anyRange ? 'Khớp với ngày ghi trong nội dung.' : 'Nội dung không ghi ngày đi – không đối chiếu được.');
+  // 3. Phép tính: SL × đơn giá = thành tiền; HOD sửa số tiền
+  let calc = false;
+  v.lines.forEach(l => {
+    const q = money(l.qty), p = money(l.estPrice);
+    if (q > 0 && p > 0 && l.est > 0 && Math.abs(q * p - l.est) > Math.max(1, l.est * 0.01)) { calc = true;
+      add('mid', 'Thành tiền không khớp SL × đơn giá', 'Dòng ' + l.row + ': ' + q + ' × ' + money0(p, l.cur) + ' = ' + money0(q * p, l.cur) + ' nhưng ghi ' + money0(l.est, l.cur) + '.'); }
+    if (l.est > 0 && l.approved > 0 && Math.abs(l.approved - l.est) > 1) add('info', 'HOD đã sửa số tiền', 'Dòng ' + l.row + ': đề xuất ' + money0(l.est, l.cur) + ' → HOD duyệt ' + money0(l.approved, l.cur) + '.');
+  });
+  if (!calc) add('ok', 'Phép tính', 'Số lượng × đơn giá khớp thành tiền.');
+  // 4. Trùng lặp với khoản đã duyệt / đang chờ
+  let dup = false; const seen = {};
+  v.lines.forEach(l => {
+    if (l.cur !== 'VND' || l.approved < 1e6) return;
+    const odd = l.approved % 1e5 !== 0;
+    H.concat(pendAll.filter(p => p.doc !== x.no)).forEach(h => {
+      if (h.doc === x.no || h.cur !== l.cur || Math.abs(h.amt - l.approved) > 1) return;
+      const days = h.date ? Math.abs(d0 - h.date) / 864e5 : 999, sim = simil(l.desc, h.desc), key = l.row + '|' + h.doc;
+      if (seen[key]) return;
+      const mA = monthsIn(l.desc), mB = monthsIn(h.desc), otherMonth = mA && mB && mA !== mB;   // "… tháng 10" ≠ "… tháng 11" = khoản định kỳ
+      if ((odd && days <= 120 && !otherMonth) || (sim >= 0.5 && days <= 45 && !otherMonth)) { seen[key] = 1; dup = true;
+        add('high', 'Có thể trùng với khoản khác', 'Dòng ' + l.row + ' (' + money0(l.approved, l.cur) + ') giống ' + (h.pending ? 'đề xuất đang chờ ' : 'khoản đã duyệt ') + h.doc + (h.date ? ' ngày ' + fmtD(h.date) + '/' + h.date.getFullYear() : '') + ': "' + h.desc + '".'); }
+      else if (sim >= 0.5 && !seen[l.row + '|rec']) { seen[l.row + '|rec'] = 1; add('info', 'Khoản định kỳ', 'Dòng ' + l.row + ' cùng số tiền với ' + h.doc + ' ("' + h.desc + '") — có vẻ là khoản lặp lại hằng tháng.'); }
+    });
+  });
+  if (!dup) add('ok', 'Trùng lặp', 'Không thấy khoản cùng số tiền & nội dung trong ' + H.length + ' dòng đã duyệt gần đây.');
+  // 5. So với mức thường lệ
+  v.lines.forEach(l => {
+    if (l.cur !== 'VND' || l.approved < 2e6) return;
+    const S = H.filter(h => h.cur === 'VND' && h.amt > 0 && simil(l.desc, h.desc) >= 0.5 && h.date && (d0 - h.date) / 864e5 < 365 && (d0 - h.date) > 0).slice(-6);
+    if (S.length < 2) return;
+    const avg = S.reduce((s, h) => s + h.amt, 0) / S.length;
+    if (l.approved > avg * 1.5 && l.approved - avg >= 2e6) add('mid', 'Cao hơn mức thường lệ', 'Dòng ' + l.row + ': ' + vndTxt(l.approved) + ', trung bình ' + S.length + ' lần tương tự trước đây ' + vndTxt(avg) + ' (cao hơn ' + Math.round(100 * (l.approved / avg - 1)) + '%).');
+  });
+  // 6. Phân loại chi phí (cột O) ↔ nội dung
+  let cls = false;
+  v.lines.forEach(l => {
+    const M = CLASSES.filter(c => c.kws.some(f => f(l.desc))); if (!M.length) return;
+    const t = String(l.expType || '').toLowerCase();
+    if (!M.some(c => c.codes.some(code => t.indexOf(code) === 0))) { cls = true;
+      add('mid', 'Có thể phân loại sai', 'Dòng ' + l.row + ' "' + l.desc + '" đang gắn ' + (l.expType || '(trống)') + ', thường phải là ' + M.map(c => c.codes.join(' / ') + (c.note ? ' (' + c.note + ')' : '')).join(' hoặc ') + '.'); }
+  });
+  if (!cls) add('ok', 'Phân loại chi phí', 'Loại chi phí khớp nội dung.');
+  // 7. Ngày tháng
+  let dt = false;
+  const rq = {}; v.lines.forEach(l => { if (l.reqDate) rq[l.reqDate] = 1; });
+  Object.keys(rq).forEach(s => { const p = parseAnyDate(s);
+    if (p.bad) { dt = true; add('mid', 'Ngày cần không hợp lệ', '"' + s + '" không phải ngày dd/mm/yyyy (có thể nhập ngược tháng/ngày).'); }
+    else if (p.d && (d0 - p.d) / 864e5 > 20) { dt = true; add('mid', 'Ngày cần trước ngày đề xuất', 'Ngày cần ' + s + ' sớm hơn ngày đề xuất ' + v.date + ' — có thể là chi phí đã phát sinh (đề xuất sau) hoặc nhập nhầm.'); } });
+  const ym0 = d0.getFullYear() * 12 + d0.getMonth(), ymR = ymOf(v.recMonth);
+  if (ymR !== null && ym0 - ymR >= 2) { dt = true; add('mid', 'Ghi nhận chi phí vào kỳ cũ', 'Tháng ghi nhận ' + v.recMonth + ' cách ngày đề xuất ' + (ym0 - ymR) + ' tháng.'); }
+  if (!dt) add('ok', 'Ngày tháng', 'Ngày cần và tháng ghi nhận hợp lý.');
+  // 8. Đối chiếu chuyến công tác đã duyệt
+  const travel = /travel/i.test(v.type) || v.lines.some(l => /cong tac|khach san|ve may bay|business trip|hotel/.test(fold(l.desc).toLowerCase()));
+  if (travel) {
+    const R = [].concat.apply([], v.lines.map(l => tripRanges(l.desc, d0)));
+    if (!R.length) add('info', 'Chuyến công tác', 'Nội dung không ghi ngày đi nên chưa đối chiếu được với chuyến công tác đã duyệt.');
+    else if (!trips) add('info', 'Chuyến công tác', 'Chưa đọc được danh sách chuyến công tác.');
+    else {
+      const miss = [];
+      R.forEach(r => { const T = trips.find(t => (samePerson(t.pic, v.pic) || splitList(t.co.replace(/,/g, ';')).some(n => samePerson(n, v.pic))) && t.a <= new Date(+r[1] + 864e5) && t.b >= new Date(+r[0] - 864e5));
+        if (T) add('ok', 'Khớp chuyến công tác đã duyệt', fmtD(r[0]) + '–' + fmtD(r[1]) + ': chuyến số ' + T.no + ' ' + T.dest + ' (' + fmtD(T.a) + '–' + fmtD(T.b) + ').');
+        else miss.push(fmtD(r[0]) + '–' + fmtD(r[1]) + '/' + r[0].getFullYear()); });
+      if (miss.length) add('mid', 'Chưa thấy chuyến công tác được duyệt', v.pic + ' không có chuyến công tác đã duyệt trùng ngày ' + miss.join(', ') + ' (theo file Business trip).');
+    }
+  }
+  // 9. Tạm ứng
+  v.lines.forEach(l => {
+    if (!/tạm ứng|tam ung|advance/i.test(fold(l.desc).toLowerCase() + ' ' + l.desc.toLowerCase())) return;
+    const P = H.filter(h => /tam ung|advance/.test(fold(h.desc).toLowerCase()) && h.date && (d0 - h.date) / 864e5 <= 95);
+    add('mid', 'Khoản tạm ứng', 'Dòng ' + l.row + ' là tạm ứng ' + money0(l.approved, l.cur) + '. Kiểm tra đã quyết toán các khoản tạm ứng trước chưa'
+      + (P.length ? ': trong 3 tháng qua đã tạm ứng ' + P.length + ' lần, tổng ' + vndTxt(P.reduce((s, h) => s + h.amt, 0)) + ' (' + P.map(h => h.doc).join(', ') + ').' : '.'));
+  });
+  // 10. Chứng từ / số tròn
+  const tot = v.lines.reduce((s, l) => s + (l.cur === 'VND' ? l.approved : 0), 0);
+  if (!v.folder && tot >= 2e7) add('info', 'Chưa có thư mục chứng từ', 'Đề xuất ' + vndTxt(tot) + ', cột R (thư mục chứng từ / báo giá) đang trống — nên xem báo giá trước khi duyệt.');
+  v.lines.forEach(l => { if (l.cur === 'VND' && l.approved >= 2e7 && l.approved % 1e6 === 0 && !/tạm ứng|tam ung/i.test(l.desc))
+    add('info', 'Số tiền tròn', 'Dòng ' + l.row + ' ' + vndTxt(l.approved) + ' là số tròn — thường là ước tính; nên yêu cầu báo giá / hoá đơn khi quyết toán.'); });
+  const lv = C.some(c => c.lv === 'high') ? 'high' : C.some(c => c.lv === 'mid') ? 'mid' : 'low';
+  return { lv, checks: C.sort((a, b) => ({ high: 0, mid: 1, info: 2, ok: 3 }[a.lv] - { high: 0, mid: 1, info: 2, ok: 3 }[b.lv])) };
+}
+async function reviewInbox(data) {
+  const P = data.pending.filter(x => x.source === 'expense' && x.rv); if (!P.length) return data;
+  const backends = Array.from(new Set(P.map(x => x.backend))), c = CFG.expense.col, t = CFG.trip;
+  const reqs = backends.map(b => expenseFindReq(b, [{ name: 'hist', col: c.DIR, values: ['approved'], last: 400 }]))
+    .concat([{ action: 'find', backend: t.backend, tab: t.tab, firstRow: t.first, lastCol: t.last, nonEmpty: [t.col.NO, t.col.PIC],
+      sets: [{ name: 'ok', col: t.col.STATUS, values: ['approved'], last: 400 }] }]);
+  const res = await gw('batch', { requests: reqs }), H = {};
+  backends.forEach((b, i) => { H[b] = res[i].ok ? histLines(b, res[i].data.sets.hist) : []; });
+  const tr = res[backends.length], trips = tr.ok ? tripList(tr.data.sets.ok) : null;
+  const pendAll = [];
+  P.forEach(x => x.rv.lines.forEach(l => pendAll.push({ doc: x.no, pending: true, date: parseDMY(x.rv.date), desc: l.desc, amt: l.approved, cur: l.cur })));
+  P.forEach(x => { try { x.review = reviewItem(x, H[x.backend] || [], trips, pendAll); } catch (e) { x.review = { lv: 'low', checks: [{ lv: 'info', t: 'Không rà soát được', d: e.message }] }; } });
+  data.reviewedAt = Date.now();
+  try { localStorage.setItem('mmh_inbox', JSON.stringify(Object.assign({ at: Date.now() }, data))); } catch (e) {}
+  return data;
 }
 function expenseRead(backend, f, info) {
   info = Object.assign({}, info, { gid: f.gid });
@@ -661,14 +841,15 @@ async function getInbox() {
     pending: [], recent: [], errors: [] };
   let keys = expenseKeys();
   const run = async (expKeys, withBase) => {
-    const reqs = withBase ? [{ action: 'backends' }, rulesReq(), ranksReq(), sampleInboxReq(), tripFindReq()] : [];
+    const reqs = withBase ? [{ action: 'backends' }, rulesReq(), ranksReq(), classReq(), sampleInboxReq(), tripFindReq()] : [];
     const res = await gw('batch', { requests: reqs.concat(expKeys.map(expenseInboxReq)) });
     let i = 0;
     if (withBase) {
       if (res[0].ok) BACKENDS = res[0].data;
       if (res[1].ok) RULES = parseRules(res[1].data); else out.errors.push('Định mức chi phí: ' + res[1].error);
       if (res[2].ok) RANKS = parseRanks(res[2].data);
-      i = 3;
+      CLASSES = res[3].ok ? parseClasses(res[3].data) : parseClasses(DEFAULT_CLASSES);
+      i = 4;
       [['sample', sampleRead], ['trip', tripRead]].forEach(([key, fn]) => {
         const r0 = res[i++], src = out.sources.find(x => x.key === key);
         try { if (!r0.ok) throw new Error(r0.error); const r = fn(r0.data); out.pending.push(...r.pending); out.recent.push(...r.recent); if (r.info) src.info = r.info; }

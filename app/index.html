@@ -13,8 +13,8 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="config.js?v=17"></script>
-<script src="data.js?v=17"></script>
+<script src="config.js?v=20"></script>
+<script src="data.js?v=20"></script>
 <style>
 :root{
   --bg:#f3f5f8;--card:#fff;--ink:#0f1b2d;--mute:#5d6b7e;--line:#e3e8ef;--soft:#f7f9fb;
@@ -148,7 +148,9 @@ a.lk{color:var(--acc);font-size:13px;font-weight:600;text-decoration:none}
 
 /* mobile cards */
 .cards{display:none}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;display:grid;grid-template-columns:auto 1fr;gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px}
+.scroll{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
+.card .lines{min-width:520px}
 .card.chk{background:var(--sel);border-color:var(--selline)}
 .card .row1{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .card .meta{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--mute);margin-top:6px}
@@ -168,6 +170,15 @@ a.lk{color:var(--acc);font-size:13px;font-weight:600;text-decoration:none}
 .prog{width:100%;height:6px;background:#22344d;border-radius:99px;overflow:hidden}
 .prog i{display:block;height:100%;background:#22c55e;width:0;transition:width .3s}
 
+/* rà soát */
+.rk{display:inline-block;font-size:11.5px;font-weight:700;border-radius:99px;padding:2px 9px;margin-top:5px;white-space:nowrap}
+.rk.high{background:var(--badbg);color:var(--bad)}.rk.mid{background:var(--warnbg);color:var(--warn)}.rk.low{background:var(--okbg);color:var(--ok)}.rk.wait{background:var(--soft);color:var(--mute)}
+.rv{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.rv .h{display:flex;align-items:center;gap:10px;padding:10px 14px;font-weight:700;border-bottom:1px solid var(--line)}
+.rv .h.high{background:var(--badbg);color:#7a1f0f}.rv .h.mid{background:var(--warnbg);color:#6b4300}.rv .h.low{background:var(--okbg);color:#0c5a33}
+.rv .c{display:grid;grid-template-columns:26px 1fr;gap:2px 8px;padding:8px 14px;border-bottom:1px solid var(--line);font-size:13.5px}
+.rv .c:last-child{border-bottom:0}.rv .c i{font-style:normal;grid-row:span 2}.rv .c b{font-weight:600}.rv .c span{color:var(--mute);overflow-wrap:anywhere}
+.rv .okl{padding:8px 14px;font-size:13px;color:var(--mute)}
 /* cài app */
 .ibtn[hidden]{display:none}
 .hd .ibtn{flex:none}
@@ -202,7 +213,8 @@ a.lk{color:var(--acc);font-size:13px;font-weight:600;text-decoration:none}
   .kpi .v{font-size:24px}
   .hd .who,.brand small,.hide-s{display:none}
   .seg{width:100%;overflow-x:auto}
-  .seg button{padding:7px 10px}
+  .seg button{padding:7px 10px;flex:none}
+  .sync{display:none}
   .bulk .in{border-radius:14px;display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .bulk .n{grid-column:1;grid-row:1}.bulk .bb.gh{grid-column:2;grid-row:1;justify-self:end;order:0}
   .bulk input{grid-column:1/-1;min-width:0}
@@ -219,6 +231,7 @@ a.lk{color:var(--acc);font-size:13px;font-weight:600;text-decoration:none}
   <span class="sync" id="sync"></span><span class="who" id="who"></span>
   <button class="ibtn" onclick="load()" title="Làm mới">↻<span class="hide-s"> Làm mới</span></button>
   <button class="ibtn inst" id="inst" onclick="install()" title="Cài app lên điện thoại / máy tính" hidden>📲<span> Cài app</span></button>
+  <button class="ibtn" id="nbtn" onclick="askNotif()" title="Bật thông báo & số trên biểu tượng app" hidden>🔔</button>
   <button class="ibtn" onclick="rulesView()" title="Định mức chi phí">📏<span class="hide-s"> Định mức</span></button>
   <button class="ibtn" onclick="setup()" title="Cài đặt">⚙</button>
 </div></header>
@@ -247,9 +260,10 @@ function setup(err){
     +'<p class="note">Chỉ làm một lần trên mỗi máy.</p>'+(err?'<p style="color:var(--bad);font-size:14px">'+esc(err)+'</p>':'')
     +'<label for="u">Địa chỉ cổng chung (MMH Gateway)</label><input id="u" value="'+esc(apiUrl())+'" placeholder="https://script.google.com/macros/s/…/exec">'
     +'<label for="k">Mã truy cập</label><input id="k" type="password" autocomplete="current-password" value="'+esc(store('mmh_key'))+'">'
+    +'<label style="display:flex;gap:10px;align-items:center;font-weight:500"><input type="checkbox" id="cp" style="width:20px;height:20px" '+(store('mmh_copy')==='off'?'':'checked')+'> Gửi bản sao email duyệt / từ chối cho tôi</label>'
     +'<button class="bb" type="submit">Lưu và mở</button></form>';
 }
-function saveSetup(e){e.preventDefault();store('mmh_api',document.getElementById('u').value.trim());store('mmh_key',document.getElementById('k').value.trim());load();}
+function saveSetup(e){e.preventDefault();store('mmh_copy',document.getElementById('cp').checked?'on':'off');store('mmh_api',document.getElementById('u').value.trim());store('mmh_key',document.getElementById('k').value.trim());load();}
 
 /* ---------- load ---------- */
 function load(){
@@ -261,6 +275,8 @@ function load(){
   getInbox().then(function(d){
     if(d.errors.length&&!d.pending.length&&!d.recent.length&&/mã truy cập|APP_KEY/i.test(d.errors.join(' ')))throw new Error(d.errors[0]);
     var keep=SEL;DATA=d;STALE=false;SEL={};d.pending.forEach(function(x){if(keep[keyOf(x)])SEL[keyOf(x)]=1;});if(PAGE==='inbox')render();else sync();
+    badge(d);
+    reviewInbox(d).then(function(){if(DATA===d&&PAGE==='inbox'&&!RUNNING)render();}).catch(function(e){toast('Rà soát: '+(e.message||e),true);});
   }).catch(function(e){STALE=false;sync();var m=e.message||String(e);if(/mã truy cập|APP_KEY|fetch|JSON/i.test(m))setup('Không kết nối được: '+m);else toast(m,true);});
 }
 function sync(){var w=document.getElementById('sync');if(!w)return;
@@ -274,7 +290,7 @@ function list(){
   return base().filter(function(x){
     if(SRC!=='all'&&x.source!==SRC)return false;
     if(PIC&&x.pic!==PIC)return false;
-    if(OVER&&!(x.over&&x.over.length))return false;
+    if(OVER&&!risky(x))return false;
     if(q&&((x.title||'')+' '+(x.desc||'')+' '+x.pic+' '+(x.purpose||'')+' '+x.no).toLowerCase().indexOf(q)<0)return false;
     return true;});
 }
@@ -288,7 +304,7 @@ function render(){
   function card(k,v,sub){return '<div class="kpi click" onclick="seg(\'pending\',\''+k+'\')"><span class="bar" style="background:'+SRCS[k].c+'"></span><div class="lb">'+SRCS[k].label+' chờ duyệt</div><div class="v">'+v+'</div><div class="s">'+sub+'</div></div>';}
   var h='<section class="top"><div class="kpis">'
     +'<div class="kpi main"><div class="lb">Đang chờ bạn duyệt</div><div class="v">'+P.length+'</div><div class="s">'+(P.length?'Cũ nhất: tháng '+esc(oldest(P)):'Không có gì tồn đọng')+'</div></div>'
-    +card('expense',exp.length,'Giá trị '+short(sum(exp))+' ₫'+(exp.some(function(x){return /USD|BAHT|THB/.test(x.amountText||'');})?' + ngoại tệ':'')+(nOver(exp)?' · <b style="color:var(--warn)">⚠ '+nOver(exp)+' vượt định mức</b>':''))
+    +card('expense',exp.length,'Giá trị '+short(sum(exp))+' ₫'+(exp.some(function(x){return /USD|BAHT|THB/.test(x.amountText||'');})?' + ngoại tệ':'')+(nOver(exp)?' · <b style="color:var(--warn)">⚠ '+nOver(exp)+' cần xem kỹ</b>':''))
     +card('sample',smp.length,'Giá trị '+short(sum(smp))+' ₫'+(+hodN?' · '+hodN+' đang chờ HOD':''))
     +card('trip',trip.length,trip.reduce(function(s,x){return s+(parseInt(x.days,10)||0);},0)+' ngày công tác')
     +'</div>'+matrix(P)+'</section>';
@@ -299,7 +315,7 @@ function render(){
   document.getElementById('main').innerHTML=h;
   bulkBar();sync();
 }
-function nOver(L){return L.filter(function(x){return x.over&&x.over.length;}).length;}
+function nOver(L){return L.filter(risky).length;}
 function oldest(P){var m=P.map(function(x){return x.when;}).filter(Boolean).sort();return m[0]||'—';}
 function matrix(P){
   var keys=Object.keys(SRCS),pics={};P.forEach(function(x){var p=x.pic||'?';pics[p]=pics[p]||{};pics[p][x.source]=(pics[p][x.source]||0)+1;});
@@ -321,12 +337,15 @@ function toolbar(){
   return '<div class="tb"><div class="seg">'+b('pending','all','Tất cả',c('all'))+Object.keys(SRCS).map(function(k){return b('pending',k,SRCS[k].label,c(k));}).join('')+b('recent','all','Đã xử lý')+'</div>'
     +'<label class="search"><span>🔍</span><input id="q" placeholder="Tìm theo nội dung, khách hàng, PIC, số chứng từ…" value="'+esc(Q)+'" oninput="Q=this.value;renderList()"></label>'
     +'<select class="sel" onchange="PIC=this.value;SEL={};render()"><option value="">Mọi PIC</option>'+Object.keys(pics).sort().map(function(p){return '<option'+(p===PIC?' selected':'')+'>'+esc(p)+'</option>';}).join('')+'</select>'
-    +(nOver(base())||OVER?'<button class="ftog'+(OVER?' on':'')+'" onclick="OVER=!OVER;SEL={};render()" title="Chỉ hiện đề xuất vượt định mức">⚠ Vượt định mức <b>'+nOver(base())+'</b></button>':'')
+    +(nOver(base())||OVER?'<button class="ftog'+(OVER?' on':'')+'" onclick="OVER=!OVER;SEL={};render()" title="Chỉ hiện đề xuất có rủi ro / vượt định mức">⚠ Cần xem kỹ <b>'+nOver(base())+'</b></button>':'')
     +(PIC?'<span class="chip">PIC: '+esc(PIC)+'<button onclick="PIC=\'\';render()" aria-label="Bỏ lọc">×</button></span>':'')+'</div>';
 }
 function seg(v,s){VIEW=v;SRC=s;SEL={};render();}
 function renderList(){var L=list();document.querySelector('.tbl').innerHTML=table(L);document.querySelector('.cards').innerHTML=cards(L);bulkBar();}
 
+function riskTag(x){if(x.source!=='expense'||VIEW!=='pending')return '';var r=x.review;if(!r)return '<br><span class="rk wait">Đang rà soát…</span>';
+  var n=r.checks.filter(function(c){return c.lv==='high'||c.lv==='mid';}).length;return '<br><span class="rk '+r.lv+'" title="Bấm vào dòng để xem rà soát">'+(r.lv==='high'?'⛔ Rủi ro cao · '+n:r.lv==='mid'?'⚠ Cần xem · '+n:'✓ Rủi ro thấp')+'</span>';}
+function risky(x){return (x.review&&x.review.lv!=='low')||(x.over&&x.over.length);}
 function status(x){if(VIEW==='pending')return '<span class="st w">Chờ Director</span>';var ok=/approved/i.test(x.status);return '<span class="st '+(ok?'ok':'no')+'">'+(ok?'Đã duyệt':'Từ chối')+'</span>';}
 function typeTag(x){return '<span class="type '+x.source+'">'+(SRCS[x.source]||{tag:x.source}).tag+(x.docType?' · '+esc(x.docType):'')+'</span>';}
 function content(x){
@@ -351,7 +370,7 @@ function table(L){
     h+='<tr class="r'+c+'" onclick="toggleOpen(\''+k+'\',event)">'+(pend?'<td><input type="checkbox" class="cb" '+(SEL[k]?'checked':'')+' onclick="sel(\''+k+'\',this.checked,event)" aria-label="Chọn"></td>':'')
       +'<td class="no">'+typeTag(x)+'<div class="dn">'+noHtml(x.no)+'</div></td><td>'+content(x)+'</td>'
       +'<td class="pm"><span class="av"><i style="background:'+col(x.pic)+'">'+esc(ini(x.pic))+'</i>'+esc(x.pic)+'</span><div class="note">'+(x.whenLabel?esc(x.whenLabel)+' ':'Tháng ')+esc(x.when)+'</div></td>'
-      +'<td class="num">'+(amt(x)?'<b>'+esc(amt(x))+'</b>':'<span class="note">—</span>')+'<div style="margin-top:6px">'+status(x)+'</div></td>'
+      +'<td class="num">'+(amt(x)?'<b>'+esc(amt(x))+'</b>':'<span class="note">—</span>')+'<div style="margin-top:6px">'+status(x)+riskTag(x)+'</div></td>'
       +(pend?'<td><div class="ra"><button class="mini a" title="Duyệt" onclick="one(\''+k+'\',\'approve\',event)">✓</button><button class="mini x" title="Từ chối" onclick="one(\''+k+'\',\'reject\',event)">✕</button></div></td>':'')+'</tr>';
     if(OPEN[k])h+='<tr class="det"><td colspan="'+(pend?6:4)+'">'+detail(x)+'</td></tr>';
   });
@@ -359,7 +378,7 @@ function table(L){
 }
 function detail(x){
   var ovr=x.overRows||[];
-  var h=(x.over&&x.over.length?'<div class="ovbox'+(x.overLevel==='block'?' b':'')+'"><b>⚠ Vượt định mức chi phí</b><ul>'+x.over.map(function(o){return '<li>'+esc(o)+'</li>';}).join('')+'</ul></div>':'')
+  var h=(x.review?reviewHtml(x.review):(x.over&&x.over.length?'<div class="ovbox'+(x.overLevel==='block'?' b':'')+'"><b>⚠ Vượt định mức chi phí</b><ul>'+x.over.map(function(o){return '<li>'+esc(o)+'</li>';}).join('')+'</ul></div>':'')+(x.source==='expense'&&VIEW==='pending'&&!x.review?'<div class="rv"><div class="okl">🔍 Đang rà soát khoản này (đối chiếu lịch sử, chuyến công tác, định mức)…</div></div>':''))
     +'<div class="dgrid">'+(x.fields||[]).map(function(f){return '<div><b>'+esc(f[0])+'</b><span>'+esc(f[1])+'</span></div>';}).join('')+(x.comment?'<div><b>Ghi chú</b><span>'+esc(x.comment)+'</span></div>':'')+'</div>';
   if(x.lines&&x.lines.length&&x.lineHead)h+='<div class="scroll"><table class="lines"><tr>'+x.lineHead.map(function(t,i){return '<th'+(i===x.lineHead.length-1?' style="text-align:right"':'')+'>'+esc(t)+'</th>';}).join('')+'</tr>'
     +x.lines.map(function(l){return '<tr'+(ovr.indexOf(+l.cells[0])>=0?' class="ovl"':'')+'>'+l.cells.map(function(c,i){return '<td'+(i===l.cells.length-1?' style="text-align:right;white-space:nowrap"':'')+'>'+esc(c)+'</td>';}).join('')+'</tr>';}).join('')+'</table></div>';
@@ -367,12 +386,19 @@ function detail(x){
     +x.lines.map(function(l){return '<tr><td>'+esc(l.type)+'</td><td>'+esc(l.material)+'</td><td>'+esc(l.qty)+' '+esc(l.unit)+'</td><td style="text-align:right">'+esc(l.moneyText||vnd(l.money))+'</td></tr>';}).join('')+'</table>';
   return h+'<div style="margin-top:10px"><a class="lk" href="'+esc(x.link)+'" target="_blank" rel="noopener">Mở trong Google Sheet ↗</a></div>';
 }
+function reviewHtml(r){
+  var I={high:'⛔',mid:'⚠️',info:'ℹ️',ok:'✅'},bad=r.checks.filter(function(c){return c.lv!=='ok';}),ok=r.checks.filter(function(c){return c.lv==='ok';});
+  var head=r.lv==='high'?'Rủi ro cao — nên hỏi lại PIC trước khi duyệt':r.lv==='mid'?'Có điểm cần xem trước khi duyệt':'Rủi ro thấp — không thấy điểm bất thường';
+  return '<div class="rv"><div class="h '+r.lv+'">🔍 Rà soát trước khi duyệt · '+head+'</div>'
+    +bad.map(function(c){return '<div class="c"><i>'+I[c.lv]+'</i><b>'+esc(c.t)+'</b><span>'+esc(c.d)+'</span></div>';}).join('')
+    +(ok.length?'<div class="okl">✅ Đã kiểm, không có vấn đề: '+ok.map(function(c){return esc(c.t);}).join(' · ')+'</div>':'')+'</div>';
+}
 function cards(L){
   if(!L.length)return empty();
   var pend=VIEW==='pending';
   return L.map(function(x){var k=keyOf(x);
     return '<div class="card'+(SEL[k]?' chk':'')+'">'+(pend?'<input type="checkbox" class="cb" style="margin-top:3px" '+(SEL[k]?'checked':'')+' onclick="sel(\''+k+'\',this.checked,event)">':'<span></span>')
-      +'<div onclick="toggleOpen(\''+k+'\',event)"><div class="row1">'+typeTag(x)+status(x)+'</div><div style="margin-top:6px">'+content(x)+'</div>'
+      +'<div onclick="toggleOpen(\''+k+'\',event)"><div class="row1">'+typeTag(x)+'<span style="text-align:right">'+status(x)+riskTag(x)+'</span></div><div style="margin-top:6px">'+content(x)+'</div>'
       +'<div class="meta"><span class="av"><i style="background:'+col(x.pic)+';width:22px;height:22px;font-size:10px">'+esc(ini(x.pic))+'</i>'+esc(x.pic)+'</span><span>Số '+esc(x.no)+'</span><span>'+(x.whenLabel?esc(x.whenLabel)+' ':'')+esc(x.when)+'</span>'+(amt(x)?'<span class="money">'+esc(amt(x))+'</span>':'')+'</div>'
       +(OPEN[k]?detail(x):'')+'</div></div>';}).join('');
 }
@@ -399,8 +425,9 @@ function bulk(action){
   var C=chosen(),note=(document.getElementById('bc')||{}).value||'';note=note.trim();
   if(!C.length)return;
   if(action==='reject'&&!note){toast('Cần ghi lý do vào ô "Ghi chú chung" trước khi Từ chối.',true);return;}
-  var ov=C.filter(function(x){return x.over&&x.over.length;});
-  if(action==='approve'&&ov.length&&!confirm(ov.length+' đề xuất VƯỢT ĐỊNH MỨC:\n\n'+ov.map(function(x){return x.no+'\n  - '+x.over.join('\n  - ');}).join('\n').slice(0,1500)+'\n\nVẫn duyệt?'))return;
+  var ov=C.filter(risky);
+  function why(x){return x.review?x.review.checks.filter(function(c){return c.lv==='high'||c.lv==='mid';}).map(function(c){return (c.lv==='high'?'⛔ ':'⚠ ')+c.t;}):x.over;}
+  if(action==='approve'&&ov.length&&!confirm(ov.length+' đề xuất CẦN XEM KỸ:\n\n'+ov.map(function(x){return x.no+'\n  - '+why(x).join('\n  - ');}).join('\n').slice(0,1600)+'\n\nVẫn duyệt?'))return;
   RUNNING=true;var b=document.getElementById('bulk'),done=0,okN=0,errs=[];
   function paint(){b.innerHTML='<div class="in"><div class="n">'+(action==='approve'?'Đang duyệt':'Đang từ chối')+' '+done+'/'+C.length+'<small>Ghi Sheet rồi gửi email cho từng đề xuất…</small></div><div class="prog" style="flex:1"><i style="width:'+Math.round(100*done/C.length)+'%"></i></div></div>';}
   paint();
@@ -466,6 +493,33 @@ function rulesSave(){
     .catch(function(e){b.disabled=false;b.textContent='Lưu';toast(e.message||String(e),true);});
 }
 
+/* ---------- số trên biểu tượng app + thông báo ---------- */
+// Số chờ duyệt hiện trên biểu tượng app đã cài/ghim (máy tính Chrome/Edge, iPhone iOS 16.4+ khi bật thông báo) và trên tiêu đề tab.
+// App tự kiểm tra lại mỗi 5 phút khi đang mở (kể cả thu nhỏ); có đề xuất MỚI thì hiện thông báo nếu đã cho phép.
+function badge(d){
+  var n=d.pending.length;document.title=(n?'('+n+') ':'')+'MMH Approval';
+  try{if(navigator.setAppBadge){n?navigator.setAppBadge(n):navigator.clearAppBadge();}}catch(e){}
+  var seen={};try{seen=JSON.parse(localStorage.getItem('mmh_seen')||'{}');}catch(e){}
+  var first=!Object.keys(seen).length,fresh=d.pending.filter(function(x){return !seen[keyOf(x)];}),now={};
+  d.pending.forEach(function(x){now[keyOf(x)]=1;});
+  try{localStorage.setItem('mmh_seen',JSON.stringify(now));}catch(e){}
+  if(first||!fresh.length||!('Notification' in window)||Notification.permission!=='granted')return;
+  var body=fresh.slice(0,4).map(function(x){return SRCS[x.source].label+' · '+x.pic+' · '+(x.desc||x.purpose||x.no).slice(0,60);}).join('\n')+(fresh.length>4?'\n+'+(fresh.length-4)+' đề xuất khác':'');
+  var t=fresh.length+' đề xuất mới chờ duyệt';
+  navigator.serviceWorker&&navigator.serviceWorker.ready.then(function(r){r.showNotification(t,{body:body,icon:'icon-192.png',badge:'icon-192.png',tag:'mmh-pending',renotify:true});})
+    .catch(function(){try{new Notification(t,{body:body,icon:'icon-192.png'});}catch(e){}});
+}
+function notifState(){return !('Notification' in window)?'none':Notification.permission;}
+function askNotif(){
+  if(notifState()==='none'){toast(IOS?'Trên iPhone: cài app lên Màn hình chính trước (nút 📲 Cài app), mở app từ biểu tượng rồi bật lại.':'Trình duyệt này không hỗ trợ thông báo.',true);return;}
+  Notification.requestPermission().then(function(p){
+    if(p==='granted'){toast('🔔 Đã bật. Số đề xuất chờ duyệt sẽ hiện trên biểu tượng app; có đề xuất mới sẽ báo.');if(DATA)badge(DATA);}
+    else toast('Chưa được phép thông báo. Mở Cài đặt của máy → MMH Approval → Thông báo → Cho phép.',true);
+    var b=document.getElementById('nbtn');if(b)b.hidden=notifState()!=='default';});
+}
+setInterval(function(){if(!RUNNING&&!STALE&&PAGE==='inbox'&&apiUrl()&&store('mmh_key'))load();},5*60*1000);
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&DATA&&DATA.at&&Date.now()-DATA.at>60*1000&&!RUNNING&&PAGE==='inbox')load();});
+
 /* ---------- cài app ---------- */
 var PROMPT=null,UA=navigator.userAgent;
 var IOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -483,7 +537,8 @@ function install(){
   document.body.appendChild(d);
 }
 showInst();
-if(typeof APP_VERSION==='undefined'||APP_VERSION!==17){var rl=0;try{rl=+sessionStorage.getItem('mmh_rl')||0;sessionStorage.setItem('mmh_rl',rl+1);}catch(e){rl=1;}
+(function(){var b=document.getElementById('nbtn');if(b)b.hidden=notifState()!=='default'||(IOS&&!standalone());})();
+if(typeof APP_VERSION==='undefined'||APP_VERSION!==20){var rl=0;try{rl=+sessionStorage.getItem('mmh_rl')||0;sessionStorage.setItem('mmh_rl',rl+1);}catch(e){rl=1;}
   if(rl<1){toast('App vừa có bản mới — đang tải lại…');setTimeout(function(){location.reload();},800);}}
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){});}
 load();

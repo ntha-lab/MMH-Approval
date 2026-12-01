@@ -41,6 +41,19 @@ App so từng dòng chi phí chờ duyệt với **Quy định phí công tác M
 - Chỉ so **đơn giá** khi dòng ghi theo ngày/đêm (vd `4 day × 500.000`); dòng ghi "1 lần" cho cả chuyến không bị so.
 - Công tác nước ngoài so theo USD (cột quy đổi USD – AP của file chi phí), chừa 2% chênh lệch tỷ giá.
 
+## Rà soát trước khi duyệt (chi phí)
+Sau khi tải danh sách, app đọc lịch sử đã duyệt của file chi phí và danh sách chuyến công tác đã duyệt, rồi chấm từng đề xuất:
+⛔ Rủi ro cao · ⚠ Cần xem · ✓ Rủi ro thấp (bấm vào dòng để xem chi tiết). Các điểm kiểm tra:
+định mức (MMH-002) · số ngày/đêm khai so với ngày ghi trong nội dung · SL × đơn giá = thành tiền · trùng số tiền/nội dung với khoản đã duyệt
+hoặc đang chờ · cao bất thường so với các lần tương tự · loại chi phí (cột O) khớp nội dung (tab `Phan loai` của Sheet định mức, có mặc định) ·
+ngày cần / tháng ghi nhận bất thường · có chuyến công tác đã duyệt trùng ngày · tạm ứng (nhắc quyết toán) · thiếu thư mục chứng từ, số tròn.
+Nút "⚠ Cần xem kỹ" lọc các đề xuất có rủi ro; app hỏi lại trước khi duyệt những đề xuất này.
+
+## Số trên biểu tượng app & thông báo
+- Số đề xuất chờ duyệt hiện trên tiêu đề tab và trên biểu tượng app đã cài/ghim (máy tính Chrome/Edge; iPhone cần bật 🔔).
+- App tự kiểm tra lại mỗi 5 phút khi đang mở; có đề xuất mới thì hiện thông báo (bấm 🔔 để cho phép).
+- Email duyệt/từ chối gửi kèm bản sao (BCC) cho người duyệt — tắt trong ⚙.
+
 ## Mã nguồn
 ```
 app/index.html          giao diện
