@@ -4,7 +4,7 @@
 // Logic duyệt giống script gốc: kiểm tra lại trạng thái → GHI SHEET TRƯỚC → gửi email SAU.
 // ============================================================
 
-const APP_VERSION = 26;
+const APP_VERSION = 27;
 const CFG = {
   approvers: ['nt.ha@manimedicalhanoi.com'],
   primaryDomain: 'manimedicalhanoi.com',
@@ -90,6 +90,8 @@ async function gw(action, body) {
   if (!j.ok) throw new Error(j.error || 'Lỗi không rõ');
   return j.data;
 }
+// Gọi nhiều lệnh CÙNG LÚC (mỗi lệnh 1 request) — nhanh hơn 'batch' vì cổng chạy song song; kết quả dạng [{ok, data|error}] như batch
+async function gwAll(reqs) { return Promise.all(reqs.map(q => gw(q.action, q).then(d => ({ ok: true, data: d }), e => ({ ok: false, error: e.message || String(e) })))); }
 const Auth = { email: 'nt.ha@manimedicalhanoi.com' }; // người đang dùng (lấy từ cổng: action 'me'); email gửi đi vẫn từ tài khoản Director chạy cổng
 
 // ---------------- NGƯỜI DÙNG & PHÂN QUYỀN ----------------
@@ -106,7 +108,47 @@ async function getMe(force) {
 }
 function forgetMe() { ME = null; try { localStorage.removeItem('mmh_me'); localStorage.removeItem('mmh_inbox'); localStorage.removeItem('mmh_team'); } catch (e) {} }
 // HOD duyệt & đề xuất PO (cổng làm đúng như script gốc của file chi phí)
-async function teamInbox() { const d = await gw('xInbox'); try { localStorage.setItem('mmh_team', JSON.stringify(Object.assign({ at: Date.now() }, d))); } catch (e) {} return d; }
+// Đọc SONG SONG: mỗi file chi phí 1 lần gọi (cùng lúc) + 1 lần gọi dữ liệu rà soát (định mức, chuyến công tác)
+async function teamInbox() {
+  let keys = null; try { keys = JSON.parse(localStorage.getItem('mmh_team_keys') || 'null'); } catch (e) {}
+  const refsP = gw('xRefs').catch(e => (/action không hợp lệ/.test(e.message) ? null : Promise.reject(e)));
+  if (!keys) { const r = await refsP; if (!r) return teamInboxOld(); keys = r.backends; }
+  const parts = await Promise.all(keys.map(k => gw('xInbox', { backends: [k], history: true })
+    .catch(e => ({ hod: [], mine: [], done: [], history: [], errors: [k + ': ' + e.message] }))));
+  const refs = await refsP;
+  if (!refs) return teamInboxOld();
+  try { localStorage.setItem('mmh_team_keys', JSON.stringify(refs.backends)); } catch (e) {}
+  const d = { hod: [], mine: [], done: [], errors: [], history: [] };
+  parts.forEach(p => { ['hod', 'mine', 'done', 'errors', 'history'].forEach(f => { d[f] = d[f].concat(p[f] || []); }); });
+  if (refs.error) d.errors.push(refs.error);
+  try { d.reviews = teamReview(d, refs); } catch (e) { d.reviews = {}; d.errors.push('Rà soát: ' + e.message); }
+  delete d.history;
+  try { localStorage.setItem('mmh_team', JSON.stringify(Object.assign({ at: Date.now() }, d))); } catch (e) {}
+  return d;
+}
+async function teamInboxOld() { const d = await gw('xInbox'); d.reviews = {}; return d; }
+// Rà soát (giống phần Director) cho từng chứng từ đang chờ HOD — số tiền so sánh = số dự kiến (HOD chưa duyệt)
+function teamReview(d, refs) {
+  RULES = parseRules(refs.rules || []); RANKS = parseRanks(refs.ranks || []);
+  CLASSES = parseClasses(refs.classes && refs.classes.length ? refs.classes : DEFAULT_CLASSES);
+  const H = (d.history || []).map(h => ({ doc: h[0], pic: h[1], date: parseDMY(h[2]), desc: h[3], amt: Number(h[4]) || 0, cur: String(h[5] || 'VND').toUpperCase(),
+    qty: h[6], unit: h[7], code: h[8], backend: h[9] }));
+  const trips = (refs.trips || []).map(t => ({ no: t[0], pic: t[1], co: t[2] || '', dest: t[3] || '', a: parseDMY(t[4]), b: parseDMY(t[5]), status: t[6] || '' })).filter(t => t.a && t.b);
+  const groups = {}, order = [];
+  d.hod.forEach(x => { const k = x.backend + '|' + x.docNo; if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(x); });
+  const pendAll = d.hod.map(x => ({ doc: x.docNo, pending: true, date: parseDMY(x.date), desc: x.desc, amt: Number(x.amount) || 0, cur: String(x.cur || 'VND').toUpperCase(), pic: x.pic }));
+  const out = {};
+  order.forEach(k => {
+    const L = groups[k], f = L[0];
+    const g = { pic: f.pic, picEmail: f.picEmail, lines: L.map(l => ({ row: l.row, desc: l.desc, qty: String(l.qty), unit: l.unit, estPrice: String(l.price), est: Number(l.amount) || 0,
+      approved: Number(l.amount) || 0, cur: String(l.cur || 'VND').toUpperCase(), expType: l.exp, reqDate: l.required, usd: Number(l.usd) || 0 })) };
+    const over = checkRules(g);
+    const x = { no: f.docNo, over: over.map(o => o.text), overLevel: over.some(o => o.block) ? 'block' : (over.length ? 'warn' : ''),
+      rv: { pic: f.pic, picEmail: f.picEmail, type: f.docType, date: f.date, month: f.pm, recMonth: f.em, folder: f.folder, lines: g.lines } };
+    try { out[k] = reviewItem(x, H, trips, pendAll); } catch (e) { out[k] = { lv: 'low', refs: [], checks: [{ lv: 'info', t: 'Không rà soát được', d: e.message }] }; }
+  });
+  return out;
+}
 function cachedTeam() { try { return JSON.parse(localStorage.getItem('mmh_team') || 'null'); } catch (e) { return null; } }
 async function hodDecide(backend, decisions) { return gw('xHodDecide', { backend, decisions }); }
 async function poInfo() { return gw('xPoInfo'); }
@@ -794,7 +836,7 @@ async function reviewInbox(data) {
     sets: [{ name: 'hist', col: c.DIR, values: ['approved'], last: 400 }] }))
     .concat([{ action: 'find', backend: t.backend, tab: t.tab, firstRow: t.first, lastCol: t.last, nonEmpty: [t.col.NO, t.col.PIC],
       sets: [{ name: 'all', col: t.col.NO, prefix: ['1', '2', '3', '4', '5', '6', '7', '8', '9'], last: 500 }] }]);
-  const res = await gw('batch', { requests: reqs });
+  const res = await gwAll(reqs);
   let HA = [];
   backends.forEach((b, i) => { if (res[i].ok) HA = HA.concat(histLines(b, res[i].data.sets.hist)); });
   const tr = res[backends.length], trips = tr.ok ? tripList(tr.data.sets.all) : null;
@@ -938,7 +980,7 @@ async function getInbox() {
   let keys = expenseKeys();
   const run = async (expKeys, withBase) => {
     const reqs = withBase ? [{ action: 'backends' }, rulesReq(), ranksReq(), classReq(), sampleInboxReq(), tripFindReq()] : [];
-    const res = await gw('batch', { requests: reqs.concat(expKeys.map(expenseInboxReq)) });
+    const res = await gwAll(reqs.concat(expKeys.map(expenseInboxReq)));
     let i = 0;
     if (withBase) {
       if (res[0].ok) BACKENDS = res[0].data;

@@ -1,5 +1,5 @@
 // Lưu sẵn giao diện để app mở nhanh; dữ liệu duyệt luôn lấy mới từ API.
-const CACHE = 'mmh-approval-v26';
+const CACHE = 'mmh-approval-v27';
 const SHELL = ['./', './index.html', './config.js?v=25', './data.js?v=25', './team.js?v=25', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

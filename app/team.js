@@ -55,19 +55,24 @@ function hodRender() {
     + 'Từ chối: ghi lý do, mở khoá dòng để PIC sửa và đề xuất lại, gửi email cho PIC.</p>';
   if (!docs.length) h += '<div class="empty"><b>Không có chi phí nào chờ HOD duyệt 🎉</b></div>';
   h += mineDocs.map(hodCard).join('');
-  if (other.length) h += '<h3 class="sub2">Đang chờ HOD khác duyệt (chỉ xem)</h3>' + other.map(hodCard).join('');
+  if (other.length) {
+    var byHod = {}, ho = []; other.forEach(function (d) { var k = hodName(d.hod); if (!byHod[k]) { byHod[k] = []; ho.push(k); } byHod[k].push(d); });
+    h += ho.map(function (k) { return '<h3 class="sub2">Nhóm ' + esc(k) + ' — đang chờ HOD duyệt (chỉ xem) · ' + byHod[k].length + ' chứng từ</h3>' + byHod[k].map(hodCard).join(''); }).join('');
+  }
   var done = docsOf(TEAM.done || []).slice(-15).reverse();
   if (done.length) h += '<h3 class="sub2">Tôi đã xử lý gần đây</h3><div class="tbx"><table class="grid"><thead><tr><th>Chứng từ</th><th>PIC</th><th>Nội dung</th><th class="num">Duyệt</th><th>HOD</th><th>Director</th></tr></thead><tbody>'
     + done.map(function (d) { var l = d.lines[0]; return '<tr><td class="no"><div class="dn">' + noHtml(d.docNo) + '</div></td><td>' + esc(d.pic) + '</td><td>' + esc(d.lines.map(function (x) { return x.desc; }).join(' · ')) + '</td><td class="num">' + esc(sumCur(d.lines, 'apr')) + '</td><td>' + stTag(l.hodSt) + '</td><td>' + stTag(l.dir === 'Not yet' ? '' : l.dir) + '</td></tr>'; }).join('')
     + '</tbody></table></div>';
   document.getElementById('main').innerHTML = h + '<div class="spacer"></div></section>';
 }
+function hodName(e) { var u = String(e || '').toLowerCase(); return /tt\.tuyen/.test(u) ? 'Tuyên (tt.tuyen)' : /vtt\.hoa/.test(u) ? 'Hòa (vtt.hoa)' : /nt\.ha/.test(u) ? 'Nguyen Ha' : (e || '?'); }
 function stTag(s) { s = s || ''; return s === 'Approved' ? '<span class="st ok">Đã duyệt</span>' : s === 'Rejected' ? '<span class="st no">Từ chối</span>' : '<span class="st w">Chờ</span>'; }
 function hodCard(d) {
   var k = d.key.replace(/'/g, "\\'"), can = d.canHod;
   return '<div class="doc' + (can ? '' : ' ro') + '"><div class="dh"><div><span class="type expense">₫ ' + esc(d.docType) + '</span> <b class="dno">' + esc(d.docNo) + '</b>'
     + '<div class="note">' + esc(d.pic) + ' · đề xuất ' + esc(d.date) + ' · ' + esc(String(d.file || '').replace(/^\d+\.\s*/, '')) + (can ? '' : ' · <b>chờ HOD: ' + esc(d.hod) + '</b>') + '</div></div>'
-    + '<div class="num"><b>' + esc(sumCur(d.lines, 'amount')) + '</b><div class="note">' + d.lines.length + ' dòng</div></div></div>'
+    + '<div class="num"><b>' + esc(sumCur(d.lines, 'amount')) + '</b><div class="note">' + d.lines.length + ' dòng</div>' + teamRisk(d) + '</div></div>'
+    + teamReviewHtml(d)
     + '<div class="scroll"><table class="lines"><tr><th>Dòng</th><th>Nội dung</th><th>SL</th><th style="text-align:right">Đơn giá</th><th style="text-align:right">Thành tiền</th><th>Ngày cần</th><th>Loại chi phí · Thanh toán · NCC</th>' + (can ? '<th style="text-align:right">Số tiền duyệt</th>' : '') + '</tr>'
     + d.lines.map(function (l) {
       return '<tr><td>' + l.row + '</td><td>' + esc(l.desc) + '</td><td>' + esc((l.qty + ' ' + l.unit).trim()) + '</td><td style="text-align:right;white-space:nowrap">' + Math.round(l.price).toLocaleString('vi-VN') + '</td>'
@@ -78,13 +83,21 @@ function hodCard(d) {
     + (can ? '<div class="act"><input id="cmt-' + esc(d.key) + '" placeholder="Ghi chú HOD (bắt buộc khi từ chối)"><button class="btn ap" onclick="hodAct(\'' + k + '\',\'approve\',this)">✓ Duyệt</button><button class="btn rj" onclick="hodAct(\'' + k + '\',\'reject\',this)">✕ Từ chối</button></div>' : '')
     + '</div>';
 }
+function teamRv(d) { return TEAM && TEAM.reviews ? TEAM.reviews[d.key] : null; }
+function teamRisk(d) {
+  var r = teamRv(d); if (!r) return TEAM_STALE ? '<span class="rk wait">Đang rà soát…</span>' : '';
+  var n = r.checks.filter(function (c) { return c.lv === 'high' || c.lv === 'mid'; }).length;
+  return '<span class="rk ' + r.lv + '">' + (r.lv === 'high' ? '⛔ Rủi ro cao · ' + n : r.lv === 'mid' ? '⚠ Cần xem · ' + n : '✓ Rủi ro thấp') + '</span>';
+}
+function teamReviewHtml(d) { var r = teamRv(d); return r ? reviewHtml(r) + refsHtml(r.refs) : ''; }
 function hodAct(key, action, btn) {
   var d = docsOf(TEAM.hod).filter(function (x) { return x.key === key; })[0]; if (!d) return;
   var cmt = (document.getElementById('cmt-' + key) || {}).value || ''; cmt = cmt.trim();
   if (action === 'reject' && !cmt) { toast('Cần ghi lý do vào ô "Ghi chú HOD" trước khi Từ chối.', true); return; }
   var dec = d.lines.map(function (l) { var el = document.getElementById('amt-' + d.backend + '-' + l.row); return { row: l.row, action: action, comment: cmt, amount: el ? money(el.value) : l.amount }; });
   var tot = dec.reduce(function (s, x) { return s + (x.amount || 0); }, 0);
-  if (!confirm((action === 'approve' ? 'Duyệt ' : 'Từ chối ') + d.docType + ' ' + d.docNo + ' (' + d.pic + ')' + (action === 'approve' ? '\nSố tiền duyệt: ' + Math.round(tot).toLocaleString('vi-VN') + ' ' + (d.lines[0].cur || '') : '\nLý do: ' + cmt) + '\n\nGhi vào Sheet và gửi email ngay?')) return;
+  var rv = teamRv(d), warn = action === 'approve' && rv && rv.lv !== 'low' ? '⚠ RÀ SOÁT:\n - ' + rv.checks.filter(function (c) { return c.lv === 'high' || c.lv === 'mid'; }).map(function (c) { return c.t; }).join('\n - ') + '\n\n' : '';
+  if (!confirm(warn + (action === 'approve' ? 'Duyệt ' : 'Từ chối ') + d.docType + ' ' + d.docNo + ' (' + d.pic + ')' + (action === 'approve' ? '\nSố tiền duyệt: ' + Math.round(tot).toLocaleString('vi-VN') + ' ' + (d.lines[0].cur || '') : '\nLý do: ' + cmt) + '\n\nGhi vào Sheet và gửi email ngay?')) return;
   var bs = btn.parentNode.querySelectorAll('button'); bs.forEach(function (b) { b.disabled = true; }); btn.textContent = 'Đang xử lý…';
   hodDecide(d.backend, dec).then(function (r) {
     toast((r.approved ? '✅ Đã duyệt ' + r.approved + ' dòng. ' : '') + (r.rejected ? '❌ Đã từ chối ' + r.rejected + ' dòng. ' : '') + (r.skipped ? '\nℹ️ ' + r.skipped + ' dòng đã được xử lý trước đó.' : '') + (r.mail && r.mail.length ? '\n' + r.mail.join('\n') : ''), !r.approved && !r.rejected);
