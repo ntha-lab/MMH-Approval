@@ -12,6 +12,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script src="config.js"></script>
+<script src="data.js"></script>
 <style>
 :root{--bg:#f4f5f7;--card:#fff;--ink:#16181b;--mute:#5b6168;--line:#dfe2e6;--ok:#1a7f37;--okbg:#dafbe1;--bad:#c8371e;--badbg:#ffe9e4;--acc:#0b57d0;--trip:#7a4cc2;--sample:#0a7d74}
 *{box-sizing:border-box;min-width:0}
@@ -68,20 +69,12 @@ a.lk{font-size:13px;color:var(--acc)}
 var DATA = null, VIEW = 'pending', FILTER = 'all', CUR = [];
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function show(m,cls){document.getElementById('msg').innerHTML=m?'<div class="msg '+cls+'">'+esc(m)+'</div>':'';}
-function store(k,v){try{if(v===undefined)return localStorage.getItem(k)||'';localStorage.setItem(k,v);}catch(e){return '';}}
-function apiUrl(){return store('mmh_api')||window.MMH_API_URL||'';}
-function api(body){
-  body.key=store('mmh_key');
-  return fetch(apiUrl(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)})
-    .then(function(r){return r.json();})
-    .then(function(j){if(!j.ok)throw new Error(j.error||'Lỗi không rõ');return j.data;});
-}
 function setup(err){
   document.getElementById('tabs').innerHTML='';document.getElementById('infos').innerHTML='';
   show(err||'',err?'err':'');
   document.getElementById('list').innerHTML='<form class="setup" onsubmit="saveSetup(event)"><b>Cài đặt lần đầu</b>'
     +'<p class="meta">Chỉ cần làm một lần trên mỗi điện thoại / máy tính.</p>'
-    +'<label for="u">Địa chỉ API</label><input id="u" placeholder="https://script.google.com/macros/s/…/exec" value="'+esc(apiUrl())+'">'
+    +'<label for="u">Địa chỉ cổng chung (MMH Gateway)</label><input id="u" placeholder="https://script.google.com/macros/s/…/exec" value="'+esc(apiUrl())+'">'
     +'<label for="k">Mã truy cập</label><input id="k" type="password" autocomplete="current-password" value="'+esc(store('mmh_key'))+'">'
     +'<div class="acts"><button class="a ap" type="submit">Lưu và mở</button></div></form>';
 }
@@ -89,7 +82,7 @@ function saveSetup(e){e.preventDefault();store('mmh_api',document.getElementById
 function load(){
   if(!apiUrl()||!store('mmh_key')){setup();return;}
   document.getElementById('list').innerHTML='<div class="empty">Đang tải…</div>';
-  api({action:'inbox'}).then(function(d){DATA=d;render();}).catch(function(e){
+  getInbox().then(function(d){if(d.errors.length&&!d.pending.length&&!d.recent.length&&/mã truy cập|APP_KEY/i.test(d.errors.join(' ')))throw new Error(d.errors[0]);DATA=d;render();}).catch(function(e){
     var m=e.message||String(e);
     if(/mã truy cập|APP_KEY|Failed to fetch|JSON/i.test(m))setup('Không kết nối được: '+m);
     else{document.getElementById('list').innerHTML='';show(m,'err');}});
@@ -137,7 +130,7 @@ function act(i,action){
   if(action==='reject'&&!note){show('Cần ghi lý do vào ô ghi chú trước khi Từ chối.','err');return;}
   var btns=document.querySelectorAll('#c_'+key+' button');btns.forEach(function(b){b.disabled=true;});
   show('⏳ Đang ghi kết quả và gửi email…','ok');
-  api({action:'decide',source:x.source,id:x.id,decision:action,comment:note})
+  decide(x.source,x.id,action,note)
     .then(function(r){show(r.message,'ok');load();})
     .catch(function(e){show(e.message||String(e),'err');btns.forEach(function(b){b.disabled=false;});});
 }

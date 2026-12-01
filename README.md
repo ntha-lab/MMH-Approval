@@ -15,16 +15,17 @@ Gom các luồng duyệt vào một chỗ:
 ```
 Điện thoại / máy tính            GitHub Pages               Google (Apps Script)
 ┌──────────────────┐  mở app  ┌───────────────┐  JSON   ┌────────────────────────┐   ┌──────────────┐
-│ App MMH Approval │ ───────▶ │ app/index.html│ ──────▶ │ Cổng API "approval-api" │ ─▶│ Google Sheet │
+│ App MMH Approval │ ───────▶ │ app/index.html│ ──────▶ │ Cổng chung MMH Gateway  │ ─▶│ Google Sheet │
 └──────────────────┘          └───────────────┘ + mã    │ (repo MMH-BACK-END)     │   │ + gửi email  │
                                                 truy cập └────────────────────────┘   └──────────────┘
 ```
 
-Google Cloud của công ty đang tắt, nên app không đăng nhập Google trực tiếp mà đi qua một cổng API nhỏ chạy
-trong Apps Script (code ở repo **MMH-BACK-END**, thư mục `approval-api/`). Cổng chạy bằng tài khoản Director,
-và chỉ trả lời khi app gửi đúng **mã truy cập** (`APP_KEY`, lưu trong Thuộc tính tập lệnh của project Apps Script).
+Google Cloud của công ty đang tắt, nên app đi qua **cổng chung MMH Gateway** — một Apps Script dùng chung cho
+mọi app (code ở repo **MMH-BACK-END**, thư mục `gateway/`). Cổng biết mọi backend trong `projects.json`, chạy bằng
+tài khoản Director, và chỉ trả lời khi app gửi đúng **mã truy cập** (`APP_KEY`).
+Logic duyệt nằm ở `app/data.js`; cổng chỉ cung cấp thao tác chung (đọc/ghi ô, gửi mail, tạo thư mục).
 
-Khi bấm **Duyệt / Từ chối**, cổng API làm giống các script gốc: đọc lại trạng thái, ghi Sheet trước, rồi gửi email.
+Khi bấm **Duyệt / Từ chối**, app làm giống các script gốc: đọc lại trạng thái, ghi Sheet trước, rồi gửi email.
 - Công tác: ghi S (`Approved`/`Rejected`) + T (ghi chú); khi duyệt tạo thư mục báo cáo trong Drive và gắn link vào Q;
   email cho PIC, CC các email ở cột Z/AA/AB.
 - Hàng mẫu: ghi AB (`Approved by Director`/`Rejected by Director`) cho mọi dòng cùng No; từ chối ghi lý do vào AD;
@@ -32,8 +33,9 @@ Khi bấm **Duyệt / Từ chối**, cổng API làm giống các script gốc: 
 
 ## Mã nguồn
 ```
-app/index.html          giao diện (gọi cổng API)
-app/config.js           MMH_API_URL — link /exec của cổng API
+app/index.html          giao diện
+app/data.js             backend dùng, cột, trạng thái, logic đọc/duyệt/gửi mail
+app/config.js           MMH_API_URL — link /exec của cổng chung
 app/manifest.webmanifest, sw.js, icon-*.png   để cài lên điện thoại
 .github/workflows/pages.yml   tự đưa app/ lên GitHub Pages khi main thay đổi
 ```
@@ -47,5 +49,5 @@ mở app, bấm ⚙ và nhập mã mới.
 - Android (Chrome): mở link → ⋮ → **Cài đặt ứng dụng**.
 
 ## Thêm luồng duyệt mới
-Sửa cổng API ở MMH-BACK-END/approval-api: thêm cấu hình vào `SOURCES` (Config.js), viết `<key>Read_` / `<key>Decide_`
-trong Sources.js, khai báo trong `getInbox` / `decide` (Code.js). App tự hiện tab mới.
+Đăng ký backend (Sheet + Apps Script) vào MMH-BACK-END như thường lệ — cổng tự biết. Rồi thêm cấu hình vào `CFG`
+và hàm `<key>Read` / `<key>Decide` trong `app/data.js`, khai báo trong `READERS` / `DECIDERS`.
