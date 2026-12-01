@@ -1,13 +1,22 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-<base target="_top">
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MMH Approval</title>
+<meta name="theme-color" content="#16181b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MMH Approval">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="config.js"></script>
 <style>
 :root{--bg:#f4f5f7;--card:#fff;--ink:#16181b;--mute:#5b6168;--line:#dfe2e6;--ok:#1a7f37;--okbg:#dafbe1;--bad:#c8371e;--badbg:#ffe9e4;--acc:#0b57d0;--trip:#7a4cc2;--sample:#0a7d74}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",Roboto,Arial,sans-serif}
-header{background:#16181b;color:#fff;padding:14px max(4vw,16px)}
+header{background:#16181b;color:#fff;padding:calc(14px + env(safe-area-inset-top,0px)) max(4vw,16px) 14px}
 header .row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;max-width:1000px;margin:0 auto}
 header h1{font-size:20px;margin:0}
 header small{color:#b9bec5}
@@ -40,11 +49,15 @@ a.lk{font-size:13px;color:var(--acc)}
 .msg{border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:14px;white-space:pre-wrap}
 .msg.ok{background:var(--okbg)}.msg.err{background:var(--badbg);color:var(--bad)}
 .empty{text-align:center;color:var(--mute);padding:40px 10px}
+.setup{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.setup label{display:block;font-weight:700;margin:10px 0 4px}
+.setup input{width:100%;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:8px;padding:9px}
+.hb{display:flex;gap:8px}
 .refresh{background:transparent;color:#fff;border:1px solid #555;border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}
 </style>
 </head>
 <body>
-<header><div class="row"><div><h1>MMH Approval</h1><small id="who">Đang tải…</small></div><button class="refresh" onclick="load()">↻ Làm mới</button></div></header>
+<header><div class="row"><div><h1>MMH Approval</h1><small id="who">Đang tải…</small></div><div class="hb"><button class="refresh" onclick="load()">↻ Làm mới</button><button class="refresh" onclick="setup()" title="Cài đặt">⚙</button></div></div></header>
 <main>
   <div id="msg"></div>
   <div class="tabs" id="tabs"></div>
@@ -55,10 +68,31 @@ a.lk{font-size:13px;color:var(--acc)}
 var DATA = null, VIEW = 'pending', FILTER = 'all', CUR = [];
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function show(m,cls){document.getElementById('msg').innerHTML=m?'<div class="msg '+cls+'">'+esc(m)+'</div>':'';}
+function store(k,v){try{if(v===undefined)return localStorage.getItem(k)||'';localStorage.setItem(k,v);}catch(e){return '';}}
+function apiUrl(){return store('mmh_api')||window.MMH_API_URL||'';}
+function api(body){
+  body.key=store('mmh_key');
+  return fetch(apiUrl(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)})
+    .then(function(r){return r.json();})
+    .then(function(j){if(!j.ok)throw new Error(j.error||'Lỗi không rõ');return j.data;});
+}
+function setup(err){
+  document.getElementById('tabs').innerHTML='';document.getElementById('infos').innerHTML='';
+  show(err||'',err?'err':'');
+  document.getElementById('list').innerHTML='<form class="setup" onsubmit="saveSetup(event)"><b>Cài đặt lần đầu</b>'
+    +'<p class="meta">Chỉ cần làm một lần trên mỗi điện thoại / máy tính.</p>'
+    +'<label for="u">Địa chỉ API</label><input id="u" placeholder="https://script.google.com/macros/s/…/exec" value="'+esc(apiUrl())+'">'
+    +'<label for="k">Mã truy cập</label><input id="k" type="password" autocomplete="current-password" value="'+esc(store('mmh_key'))+'">'
+    +'<div class="acts"><button class="a ap" type="submit">Lưu và mở</button></div></form>';
+}
+function saveSetup(e){e.preventDefault();store('mmh_api',document.getElementById('u').value.trim());store('mmh_key',document.getElementById('k').value.trim());show('','');load();}
 function load(){
+  if(!apiUrl()||!store('mmh_key')){setup();return;}
   document.getElementById('list').innerHTML='<div class="empty">Đang tải…</div>';
-  google.script.run.withSuccessHandler(function(d){DATA=d;render();}).withFailureHandler(function(e){
-    document.getElementById('list').innerHTML='';show(e.message||String(e),'err');}).getInbox();
+  api({action:'inbox'}).then(function(d){DATA=d;render();}).catch(function(e){
+    var m=e.message||String(e);
+    if(/mã truy cập|APP_KEY|Failed to fetch|JSON/i.test(m))setup('Không kết nối được: '+m);
+    else{document.getElementById('list').innerHTML='';show(m,'err');}});
 }
 function items(){
   var arr = VIEW==='pending'?DATA.pending:DATA.recent;
@@ -103,11 +137,12 @@ function act(i,action){
   if(action==='reject'&&!note){show('Cần ghi lý do vào ô ghi chú trước khi Từ chối.','err');return;}
   var btns=document.querySelectorAll('#c_'+key+' button');btns.forEach(function(b){b.disabled=true;});
   show('⏳ Đang ghi kết quả và gửi email…','ok');
-  google.script.run.withSuccessHandler(function(r){show(r.message,'ok');load();})
-    .withFailureHandler(function(e){show(e.message||String(e),'err');btns.forEach(function(b){b.disabled=false;});})
-    .decide(x.source,x.id,action,note);
+  api({action:'decide',source:x.source,id:x.id,decision:action,comment:note})
+    .then(function(r){show(r.message,'ok');load();})
+    .catch(function(e){show(e.message||String(e),'err');btns.forEach(function(b){b.disabled=false;});});
 }
 load();
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){});}
 </script>
 </body>
 </html>

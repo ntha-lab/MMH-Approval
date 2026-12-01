@@ -1,10 +1,10 @@
 // ============================================================
-// MMH APPROVAL HUB — cấu hình
+// MMH APPROVAL API — cấu hình
 // Gom các luồng phê duyệt (Công tác, Hàng mẫu) vào 1 web app.
 // Thêm luồng mới: khai báo 1 mục trong SOURCES + viết hàm đọc/duyệt trong Sources.js.
 // ============================================================
 
-/** Ai được dùng web app để PHÊ DUYỆT (cấp Director). */
+/** Người phê duyệt (Director) — app thao tác thay mặt người này; email gửi từ tài khoản deploy API. */
 const APPROVERS = ['nt.ha@manimedicalhanoi.com'];
 
 const PRIMARY_DOMAIN = 'manimedicalhanoi.com';

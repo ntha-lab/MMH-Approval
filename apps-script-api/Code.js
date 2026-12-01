@@ -1,29 +1,53 @@
 // ============================================================
-// MMH APPROVAL HUB — web app
-// doGet hiển thị giao diện; giao diện gọi getInbox() và decide() qua google.script.run.
-// Web app chạy bằng quyền người deploy (Director) nên đọc/ghi được các Sheet và gửi mail;
-// mỗi lần gọi đều kiểm tra người đang mở có nằm trong APPROVERS không.
+// MMH APPROVAL API — cổng dữ liệu cho app MMH Approval (GitHub Pages / điện thoại)
+// App gửi POST (Content-Type: text/plain) với JSON: { key, action, ... }
+//   action "inbox"  → danh sách chờ duyệt + lịch sử
+//   action "decide" → { source, id, decision: "approve"|"reject", comment }
+// Bảo vệ bằng khoá bí mật APP_KEY lưu trong Script Properties (Cài đặt dự án → Thuộc tính tập lệnh).
+// Web app chạy bằng quyền người deploy (Director) nên đọc/ghi Sheet và gửi mail bằng tài khoản đó.
 // ============================================================
 
 function doGet() {
-  return HtmlService.createTemplateFromFile('Index').evaluate()
-    .setTitle('MMH Approval')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1')
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
+  return json_({ ok: true, service: 'MMH Approval API', hint: 'Dùng POST từ app MMH Approval.' });
+}
+
+function doPost(e) {
+  try {
+    var req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    checkKey_(req.key);
+    if (req.action === 'inbox') return json_({ ok: true, data: getInbox() });
+    if (req.action === 'decide') return json_({ ok: true, data: decide(req.source, req.id, req.decision, req.comment) });
+    throw new Error('action không hợp lệ');
+  } catch (err) {
+    return json_({ ok: false, error: err.message || String(err) });
+  }
+}
+
+function json_(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function checkKey_(key) {
+  var real = PropertiesService.getScriptProperties().getProperty('APP_KEY');
+  if (!real) throw new Error('API chưa có APP_KEY. Vào Cài đặt dự án → Thuộc tính tập lệnh, thêm APP_KEY.');
+  if (String(key || '') !== real) {
+    Utilities.sleep(800); // làm chậm đoán khoá
+    throw new Error('Sai mã truy cập.');
+  }
 }
 
 /** Danh sách chờ duyệt + lịch sử gần đây của mọi luồng. */
 function getInbox() {
-  var user = requireApprover_();
-  var out = { user: user, sources: [], pending: [], recent: [], errors: [] };
+  var out = { user: APPROVERS[0], sources: [], pending: [], recent: [], errors: [] };
   var readers = { trip: tripRead_, sample: sampleRead_ };
   Object.keys(SOURCES).forEach(function (key) {
-    out.sources.push({ key: key, label: SOURCES[key].label });
+    var src = { key: key, label: SOURCES[key].label };
+    out.sources.push(src);
     try {
       var r = readers[key]();
       out.pending = out.pending.concat(r.pending);
       out.recent = out.recent.concat(r.recent);
-      if (r.info) out.sources[out.sources.length - 1].info = r.info;
+      if (r.info) src.info = r.info;
     } catch (e) {
       out.errors.push(SOURCES[key].label + ': ' + e.message);
     }
@@ -31,19 +55,12 @@ function getInbox() {
   return out;
 }
 
-/**
- * Ghi quyết định.
- * @param {string} source  'trip' | 'sample'
- * @param {string} id      mã đề xuất (trip: số dòng; sample: No)
- * @param {string} action  'approve' | 'reject'
- * @param {string} comment bắt buộc khi reject
- */
+/** Ghi quyết định của Director (người deploy) cho 1 đề xuất. */
 function decide(source, id, action, comment) {
-  var user = requireApprover_();
+  var user = APPROVERS[0];
   action = action === 'reject' ? 'reject' : 'approve';
   comment = String(comment || '').trim();
   if (action === 'reject' && !comment) throw new Error('Cần ghi lý do khi từ chối.');
-
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(30000)) throw new Error('Hệ thống đang xử lý thao tác khác, thử lại sau ít giây.');
   try {
@@ -56,15 +73,6 @@ function decide(source, id, action, comment) {
 }
 
 // ---------------- helpers ----------------
-
-function requireApprover_() {
-  var email = '';
-  try { email = normEmail_(Session.getActiveUser().getEmail()); } catch (e) { email = ''; }
-  if (!email) throw new Error('Không xác định được tài khoản. Hãy đăng nhập bằng email @' + PRIMARY_DOMAIN + ' (chỉ 1 tài khoản Google trên trình duyệt).');
-  var ok = APPROVERS.some(function (a) { return normEmail_(a) === email; });
-  if (!ok) throw new Error('Tài khoản ' + email + ' không có quyền phê duyệt trên web app này.');
-  return email;
-}
 
 function normEmail_(e) {
   e = String(e || '').toLowerCase().trim();
