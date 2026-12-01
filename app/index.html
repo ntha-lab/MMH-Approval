@@ -13,8 +13,8 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="config.js?v=21"></script>
-<script src="data.js?v=21"></script>
+<script src="config.js?v=24"></script>
+<script src="data.js?v=24"></script>
 <style>
 :root{
   --bg:#f3f5f8;--card:#fff;--ink:#0f1b2d;--mute:#5d6b7e;--line:#e3e8ef;--soft:#f7f9fb;
@@ -179,6 +179,20 @@ a.lk{color:var(--acc);font-size:13px;font-weight:600;text-decoration:none}
 .rv .c{display:grid;grid-template-columns:26px 1fr;gap:2px 8px;padding:8px 14px;border-bottom:1px solid var(--line);font-size:13.5px}
 .rv .c:last-child{border-bottom:0}.rv .c i{font-style:normal;grid-row:span 2}.rv .c b{font-weight:600}.rv .c span{color:var(--mute);overflow-wrap:anywhere}
 .rv .okl{padding:8px 14px;font-size:13px;color:var(--mute)}
+/* tham khảo lịch sử */
+.refs{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.refs .h{padding:10px 14px;font-weight:700;border-bottom:1px solid var(--line);background:#eef4ff;color:#174ea6}
+.refs .ln{padding:10px 14px;border-bottom:1px solid var(--line)}.refs .ln:last-child{border-bottom:0}
+.refs .t{font-weight:600;font-size:13.5px}.refs .t small{font-weight:500;color:var(--mute)}
+.refs .st{display:block;margin:6px 0 2px;font-size:12.5px;color:var(--mute);font-weight:500;background:none;padding:0;white-space:normal}
+.refs .bar{position:relative;height:8px;border-radius:99px;background:linear-gradient(90deg,#d9f2e3,#fff1d6,#fde2dc);margin:8px 0 4px}
+.refs .bar i{position:absolute;top:-4px;width:4px;height:16px;border-radius:2px;background:var(--ink)}
+.refs .bar b{position:absolute;top:-3px;width:2px;height:14px;background:#8a99ad}
+.refs .ax{display:flex;justify-content:space-between;font-size:11.5px;color:var(--mute)}
+.refs table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px;min-width:460px}
+.refs td,.refs th{padding:5px 8px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+.refs th{font-size:11.5px;color:var(--mute);font-weight:600}
+.refs td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 /* cài app */
 .ibtn[hidden]{display:none}
 .hd .ibtn{flex:none}
@@ -377,13 +391,26 @@ function table(L){
 }
 function detail(x){
   var ovr=x.overRows||[];
-  var h=(x.review?reviewHtml(x.review):(x.over&&x.over.length?'<div class="ovbox'+(x.overLevel==='block'?' b':'')+'"><b>⚠ Vượt định mức chi phí</b><ul>'+x.over.map(function(o){return '<li>'+esc(o)+'</li>';}).join('')+'</ul></div>':'')+(x.source==='expense'&&VIEW==='pending'&&!x.review?'<div class="rv"><div class="okl">🔍 Đang rà soát khoản này (đối chiếu lịch sử, chuyến công tác, định mức)…</div></div>':''))
+  var h=(x.review?reviewHtml(x.review)+refsHtml(x.review.refs):(x.over&&x.over.length?'<div class="ovbox'+(x.overLevel==='block'?' b':'')+'"><b>⚠ Vượt định mức chi phí</b><ul>'+x.over.map(function(o){return '<li>'+esc(o)+'</li>';}).join('')+'</ul></div>':'')+(x.source==='expense'&&VIEW==='pending'&&!x.review?'<div class="rv"><div class="okl">🔍 Đang rà soát khoản này (đối chiếu lịch sử, chuyến công tác, định mức)…</div></div>':''))
     +'<div class="dgrid">'+(x.fields||[]).map(function(f){return '<div><b>'+esc(f[0])+'</b><span>'+esc(f[1])+'</span></div>';}).join('')+(x.comment?'<div><b>Ghi chú</b><span>'+esc(x.comment)+'</span></div>':'')+'</div>';
   if(x.lines&&x.lines.length&&x.lineHead)h+='<div class="scroll"><table class="lines"><tr>'+x.lineHead.map(function(t,i){return '<th'+(i===x.lineHead.length-1?' style="text-align:right"':'')+'>'+esc(t)+'</th>';}).join('')+'</tr>'
     +x.lines.map(function(l){return '<tr'+(ovr.indexOf(+l.cells[0])>=0?' class="ovl"':'')+'>'+l.cells.map(function(c,i){return '<td'+(i===l.cells.length-1?' style="text-align:right;white-space:nowrap"':'')+'>'+esc(c)+'</td>';}).join('')+'</tr>';}).join('')+'</table></div>';
   else if(x.lines&&x.lines.length)h+='<table class="lines"><tr><th>Loại</th><th>Mặt hàng</th><th>SL</th><th style="text-align:right">Thành tiền</th></tr>'
     +x.lines.map(function(l){return '<tr><td>'+esc(l.type)+'</td><td>'+esc(l.material)+'</td><td>'+esc(l.qty)+' '+esc(l.unit)+'</td><td style="text-align:right">'+esc(l.moneyText||vnd(l.money))+'</td></tr>';}).join('')+'</table>';
   return h+'<div style="margin-top:10px"><a class="lk" href="'+esc(x.link)+'" target="_blank" rel="noopener">Mở trong Google Sheet ↗</a></div>';
+}
+function refsHtml(R){
+  if(!R||!R.length)return '';
+  return '<div class="refs"><div class="h">📚 Tham khảo: các khoản tương tự đã duyệt (vì khoản này cao bất thường)</div>'+R.map(function(r){
+    var head='<div class="t">Dòng '+r.row+' · '+esc(r.desc)+' — '+esc(vnd(r.amt))+(r.group?' <small>· nhóm '+esc(r.group)+'</small>':'')+'</div>';
+    if(!r.n)return '<div class="ln">'+head+'<span class="st">Chưa có khoản tương tự nào trong lịch sử đã duyệt.</span></div>';
+    var lo=Math.min(r.min,r.amt),hi=Math.max(r.max,r.amt),pc=function(v){return hi>lo?Math.round(100*(v-lo)/(hi-lo)):50;};
+    var stat=r.n+' khoản tương tự · thấp nhất '+short(r.min)+' · trung vị '+short(r.med)+' · cao nhất '+short(r.max)+(r.pos?' → khoản này <b style="color:var(--ink)">'+esc(r.pos)+'</b>':'');
+    var bar=r.n>=2?'<div class="bar" title="Vạch xám: trung vị · Vạch đậm: khoản đang duyệt"><b style="left:'+pc(r.med)+'%"></b><i style="left:calc('+pc(r.amt)+'% - 2px)"></i></div><div class="ax"><span>'+short(lo)+'</span><span>'+short(hi)+'</span></div>':'';
+    return '<div class="ln">'+head+'<span class="st">'+stat+'</span>'+bar
+      +'<div class="scroll"><table><tr><th>Ngày</th><th>PIC</th><th>Nội dung</th><th>SL</th><th style="text-align:right">Số tiền</th></tr>'
+      +r.items.map(function(i){return '<tr><td>'+esc(i.date)+'</td><td>'+esc(i.pic)+'</td><td>'+esc(i.desc)+'<br><small class="note">'+esc(i.doc)+'</small></td><td>'+esc(i.qty)+'</td><td class="n">'+esc(vnd(i.amt))+'</td></tr>';}).join('')
+      +'</table></div></div>';}).join('')+'</div>';
 }
 function reviewHtml(r){
   var I={high:'⛔',mid:'⚠️',info:'ℹ️',ok:'✅'},bad=r.checks.filter(function(c){return c.lv!=='ok';}),ok=r.checks.filter(function(c){return c.lv==='ok';});
@@ -537,7 +564,7 @@ function install(){
 }
 showInst();
 (function(){var b=document.getElementById('nbtn');if(b)b.hidden=notifState()!=='default'||(IOS&&!standalone());})();
-if(typeof APP_VERSION==='undefined'||APP_VERSION!==21){var rl=0;try{rl=+sessionStorage.getItem('mmh_rl')||0;sessionStorage.setItem('mmh_rl',rl+1);}catch(e){rl=1;}
+if(typeof APP_VERSION==='undefined'||APP_VERSION!==24){var rl=0;try{rl=+sessionStorage.getItem('mmh_rl')||0;sessionStorage.setItem('mmh_rl',rl+1);}catch(e){rl=1;}
   if(rl<1){toast('App vừa có bản mới — đang tải lại…');setTimeout(function(){location.reload();},800);}}
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){});}
 load();

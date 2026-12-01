@@ -42,12 +42,16 @@ App so từng dòng chi phí chờ duyệt với **Quy định phí công tác M
 - Công tác nước ngoài so theo USD (cột quy đổi USD – AP của file chi phí), chừa 2% chênh lệch tỷ giá.
 
 ## Rà soát trước khi duyệt (chi phí)
-Sau khi tải danh sách, app đọc lịch sử đã duyệt của file chi phí và danh sách chuyến công tác đã duyệt, rồi chấm từng đề xuất:
-⛔ Rủi ro cao · ⚠ Cần xem · ✓ Rủi ro thấp (bấm vào dòng để xem chi tiết). Các điểm kiểm tra:
-định mức (MMH-002) · số ngày/đêm khai so với ngày ghi trong nội dung · SL × đơn giá = thành tiền · trùng số tiền/nội dung với khoản đã duyệt
-hoặc đang chờ · cao bất thường so với các lần tương tự · loại chi phí (cột O) khớp nội dung (tab `Phan loai` của Sheet định mức, có mặc định) ·
-ngày cần / tháng ghi nhận bất thường · có chuyến công tác đã duyệt trùng ngày · tạm ứng (nhắc quyết toán) · thiếu thư mục chứng từ, số tròn.
-Nút "⚠ Cần xem kỹ" lọc các đề xuất có rủi ro; app hỏi lại trước khi duyệt những đề xuất này.
+App tự đối chiếu ngầm và **chỉ đưa ra điểm bất thường**: ⛔ Rủi ro cao · ⚠ Cần xem · ✓ Rủi ro thấp (bấm vào dòng để xem).
+- Định mức MMH-002 (tab `Dinh muc`, `Chuc danh` của Sheet định mức).
+- **Chi phí công tác bắt buộc có chuyến công tác ĐÃ DUYỆT** trên file Business trip (cùng người hoặc đi cùng; khớp theo ngày ghi trong
+  nội dung, nếu không có ngày thì theo nơi đến ±60 ngày). Chuyến chưa duyệt / bị từ chối / không có → ⛔.
+- Số ngày/đêm khai so với ngày ghi trong nội dung; SL × đơn giá = thành tiền; loại chi phí (cột O) khớp nội dung (tab `Phan loai`);
+  ngày cần / tháng ghi nhận bất thường; tạm ứng (nhắc quyết toán).
+- Trùng lặp với khoản đã duyệt / đang chờ ở **mọi file chi phí** — chỉ khi cùng số tiền và cùng người / nội dung gần như y hệt / số lẻ hiếm,
+  không khác nơi đến, ngày đi, "tháng N" (công tác phí theo mức chuẩn trùng nhau là bình thường).
+- So với các khoản cùng nhóm (KOL/báo cáo viên, khách sạn, sự kiện, vé máy bay…) đã duyệt 13 tháng qua; nếu cao nhất và vượt trung vị >30%
+  thì báo ⚠ và hiện 3 khoản tương tự gần nhất để tham khảo.
 
 ## Số trên biểu tượng app & thông báo
 - Số đề xuất chờ duyệt hiện trên tiêu đề tab và trên biểu tượng app đã cài/ghim (máy tính Chrome/Edge; iPhone cần bật 🔔).
