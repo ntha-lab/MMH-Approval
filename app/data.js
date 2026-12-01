@@ -18,7 +18,10 @@ const CFG = {
     col: { NO: 'B', MONTH: 'C', PIC: 'D', START: 'E', FINISH: 'F', DAYS: 'G', DEST: 'H', CO: 'I', PURPOSE: 'J',
       EXPECTED: 'K', COST: 'L', TOTAL_COST: 'M', SCHEDULE: 'N', EQUIPMENT: 'O', FOLDER_NAME: 'P', FOLDER_LINK: 'Q',
       STATUS: 'S', COMMENT: 'T', EMAIL_PIC: 'Y', EMAIL_2: 'Z', EMAIL_3: 'AA', EMAIL_CC: 'AB' },
-    last: 'AB'
+    last: 'AB',
+    pendingStatus: ['Already sent propose email', 'Already sent proposal email'],
+    mailDomain: 'mani.inc',            // giống mmhMail_ của script Công tác (từ 20/11/2026)
+    senderName: 'Mani Medical Hanoi - Business Trip System'
   },
   sample: {
     label: 'Hàng mẫu',
@@ -37,6 +40,7 @@ const CFG = {
     },
     hodEmails: ['tt.tuyen@manimedicalhanoi.com', 'vtt.hoa@manimedicalhanoi.com'],
     stockEmails: ['mmh.backoffice1@manimedicalhanoi.com'],
+    alwaysCc: ['mmh.backoffice@manimedicalhanoi.com'],
     emailMap: {
       'nt.ha@manimedicalhanoi.com': 'Nguyen Ha', 'tt.tuyen@manimedicalhanoi.com': 'Tuyen', 'vtt.hoa@manimedicalhanoi.com': 'Hoa',
       'mmh.backoffice1@manimedicalhanoi.com': 'Hau', 'mmh.backoffice@manimedicalhanoi.com': 'Dam Ha', 'mmh.order@manimedicalhanoi.com': 'Dam Viet',
@@ -91,9 +95,14 @@ async function tabInfo(id, byGid, byName) {
 function q(title) { return "'" + title.replace(/'/g, "''") + "'"; }
 
 // ---------------- gửi email (qua cổng) ----------------
-async function sendMail(to, cc, subject, html) {
+async function sendMail(to, cc, subject, html, opt) {
   if (!to.length) throw new Error('không có người nhận');
-  return gw('mail', { to, cc, subject, html, senderName: 'MMH Approval' });
+  return gw('mail', Object.assign({ to, cc, subject, html, senderName: 'MMH Approval', replyTo: Auth.email }, opt || {}));
+}
+function nowVN() {
+  const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
+    .formatToParts(new Date()).reduce((o, x) => (o[x.type] = x.value, o), {});
+  return { date: p.day + '/' + p.month + '/' + p.year, time: p.hour + ':' + p.minute, sec: p.second };
 }
 function mailTable(rows) {
   return '<table style="border-collapse:collapse;font:14px Arial,sans-serif">' + rows.map(r =>
@@ -105,7 +114,7 @@ function mailTable(rows) {
 function tripFindReq() {
   const s = CFG.trip, c = s.col;
   return { action: 'find', backend: s.backend, tab: s.tab, firstRow: s.first, lastCol: s.last, nonEmpty: [c.NO, c.PIC],
-    sets: [{ name: 'pending', col: c.STATUS, values: [''] }, { name: 'recent', col: c.STATUS, values: ['approved', 'rejected'], last: 15 }] };
+    sets: [{ name: 'pending', col: c.STATUS, values: s.pendingStatus }, { name: 'recent', col: c.STATUS, values: ['approved', 'rejected'], last: 15 }] };
 }
 function tripItem(r, rowNo, gid) {
   const c = CFG.trip.col, v = k => cell(r, c[k]);
@@ -121,24 +130,20 @@ function tripItem(r, rowNo, gid) {
   };
 }
 function tripRead(f) {
-  const s = CFG.trip, c = s.col;
+  const s = CFG.trip;
   tabCache[s.id + '|' + s.tab] = { title: f.title, gid: f.gid };
-  const pending = []; let stale = 0;
-  const cutoff = Date.now() - 90 * 864e5;
-  f.sets.pending.forEach(x => {
-    const d = parseDMY(cell(x.v, c.START));
-    if (d && d.getTime() < cutoff) { stale++; return; }
-    pending.push(tripItem(x.v, x._row, f.gid));
-  });
-  return { pending: pending.reverse(), recent: f.sets.recent.map(x => tripItem(x.v, x._row, f.gid)).reverse(),
-    info: stale ? stale + ' chuyến cũ (>90 ngày) chưa có trạng thái, không hiện ở đây' : '' };
+  const notSent = (f.counts[''] || 0) + (f.counts['not yet'] || 0);
+  return { pending: f.sets.pending.map(x => tripItem(x.v, x._row, f.gid)).reverse(),
+    recent: f.sets.recent.map(x => tripItem(x.v, x._row, f.gid)).reverse(),
+    info: notSent ? notSent + ' chuyến PIC chưa gửi đề xuất (Not Yet) — chưa cần duyệt' : '' };
 }
 async function tripDecide(rowId, action, comment) {
   const s = CFG.trip, c = s.col, rowNo = parseInt(rowId, 10);
   const t = await tabInfo(s.id, undefined, s.tab);
   const r = (await readRange(s.id, q(t.title) + '!A' + rowNo + ':' + s.last))[0] || [];
   if (!cell(r, c.PIC)) throw new Error('Dòng ' + rowNo + ' không còn là một chuyến công tác.');
-  if (normStatus(cell(r, c.STATUS))) return { message: 'Chuyến này đã được xử lý trước đó (' + cell(r, c.STATUS) + ').' };
+  const cur = normStatus(cell(r, c.STATUS));
+  if (cur === 'approved' || cur === 'rejected') return { message: 'Chuyến của ' + cell(r, c.PIC) + ' đã được xử lý trước đó (' + cell(r, c.STATUS) + ').' };
 
   // 1) GHI SHEET TRƯỚC
   const w = [{ range: q(t.title) + '!' + c.STATUS + rowNo, value: action === 'approve' ? 'Approved' : 'Rejected' }];
@@ -156,20 +161,67 @@ async function tripDecide(rowId, action, comment) {
     } catch (e) { notes.push('⚠ chưa tạo được thư mục: ' + e.message); }
   }
 
-  // 3) GỬI EMAIL SAU
+  // 3) GỬI EMAIL SAU — cùng mẫu với sendApprovalEmail / sendRejectionEmail của script Công tác
   const item = tripItem(r, rowNo, t.gid);
   try {
+    const trip = { pic: cell(r, c.PIC), destination: cell(r, c.DEST), startDate: cell(r, c.START), finishDate: cell(r, c.FINISH),
+      workingDate: cell(r, c.DAYS), purpose: cell(r, c.PURPOSE), estimatedCost: cell(r, c.COST) };
     const to = uniqEmails([cell(r, c.EMAIL_PIC)]);
-    const cc = uniqEmails([cell(r, c.EMAIL_2), cell(r, c.EMAIL_3), cell(r, c.EMAIL_CC), Auth.email], to);
-    const verb = action === 'approve' ? 'APPROVED' : 'REJECTED';
-    await sendMail(to, cc, '[Business Trip ' + (action === 'approve' ? 'Approved' : 'Rejected') + '] ' + item.pic + ' - ' + item.title,
-      '<p>Dear ' + escH(item.pic) + ',</p><p>Your business trip proposal has been <b>' + verb + '</b>.</p>'
-      + (comment ? '<p><b>Comment:</b> ' + escH(comment) + '</p>' : '')
-      + mailTable([['Destination / Date', item.title]].concat(item.fields))
-      + '<p><a href="' + item.link + '">Open in Google Sheet</a></p><p>Best regards,<br>Nguyen Ha</p>');
-    notes.push('đã gửi email cho ' + to.join(', '));
+    if (!to.length) throw new Error('dòng này chưa có Email PIC (cột Y)');
+    const director = cell(r, c.EMAIL_3);
+    const cc = action === 'approve' ? uniqEmails([director, cell(r, c.EMAIL_CC)], to) : uniqEmails([director], to);
+    const subject = '[' + (action === 'approve' ? 'Approved' : 'Rejected') + '] Business trip - ' + (trip.pic || 'PIC') + ' - '
+      + (trip.destination || 'Unknown') + ' - From ' + (trip.startDate || 'N/A') + ' to ' + (trip.finishDate || 'N/A');
+    const sent = await sendMail(to, cc, subject, action === 'approve' ? tripApprovalHTML(trip) : tripRejectionHTML(trip, comment),
+      { senderName: s.senderName, domain: s.mailDomain });
+    notes.push('đã gửi email cho ' + sent.to.join(', '));
   } catch (e) { notes.push('⚠ kết quả đã ghi nhưng email lỗi: ' + e.message); }
   return { message: (action === 'approve' ? '✅ Đã duyệt' : '❌ Đã từ chối') + ' chuyến công tác của ' + item.pic + '. ' + notes.join('; ') };
+}
+
+function tripDays(t) {
+  const a = parseDMY(t.startDate), b = parseDMY(t.finishDate);
+  return a && b ? Math.ceil(Math.abs(b - a) / 864e5) + 1 : (t.workingDate || 'N/A');
+}
+const TF = 'font-family: Calibri, sans-serif; font-size: 11pt; color: #000000;';
+function tripMailShell(inner) {
+  const n = nowVN();
+  return '<!DOCTYPE html><html><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8" /></head>'
+    + '<body style="margin: 0; padding: 0; ' + TF + '"><table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%"><tr><td style="padding: 20px;">'
+    + inner
+    + '<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin-top: 30px; padding-top: 15px; border-top: 1px solid #cccccc;"><tr>'
+    + '<td style="font-family: Calibri, sans-serif; font-size: 9pt; color: #666666;">Mani Medical Hanoi - Business Trip Management System</td>'
+    + '<td style="text-align: right; font-family: Calibri, sans-serif; font-size: 9pt; color: #666666;">' + n.date + ' ' + n.time + '</td></tr></table>'
+    + '</td></tr></table></body></html>';
+}
+const TRIP_SIGN = '<strong>Ha Nguyen</strong><br/>General Director<br/>Mani Medical Hanoi Co., Ltd';
+function tripApprovalHTML(t) {
+  const pic = t.pic || 'PIC';
+  return tripMailShell(
+    '<p style="margin: 0 0 15px 0; ' + TF + '">Dear all,</p>'
+    + '<p style="margin: 0 0 15px 0; ' + TF + ' line-height: 1.6;">This email is to confirm the approval of the business trip proposal. Details are as follows:</p>'
+    + '<ul style="margin: 0 0 20px 0; padding-left: 20px; ' + TF + ' line-height: 1.8;">'
+    + '<li><strong>Traveler:</strong> ' + escH(pic) + '</li>'
+    + '<li><strong>Destination:</strong> ' + escH(t.destination || 'N/A') + '</li>'
+    + '<li><strong>Duration:</strong> ' + tripDays(t) + ' days, from ' + escH(t.startDate || 'N/A') + ' to ' + escH(t.finishDate || 'N/A') + '</li>'
+    + '<li><strong>Purpose:</strong> ' + escH(t.purpose || 'N/A') + '</li>'
+    + '<li><strong>Estimated Cost:</strong> ' + escH(t.estimatedCost || 'N/A') + '</li></ul>'
+    + '<p style="margin: 0 0 10px 0; ' + TF + '">Dear ' + escH(pic) + '-san,</p>'
+    + '<p style="margin: 0 0 10px 0; ' + TF + '">Please kindly:</p>'
+    + '<ul style="margin: 0 0 20px 0; padding-left: 20px; ' + TF + ' line-height: 1.8;">'
+    + '<li>Complete the Business Trip Report after your trip (within 3 days)</li>'
+    + '<li>Submit all receipts (if any) to Accounting by the end of the month</li>'
+    + '<li>Upload all related documents to the designated folder</li></ul>'
+    + '<p style="margin: 0 0 30px 0; ' + TF + '">Thank you.</p>'
+    + '<p style="margin: 0; ' + TF + ' line-height: 1.6;">Best regards,<br/>' + TRIP_SIGN + '</p>');
+}
+function tripRejectionHTML(t, comment) {
+  return tripMailShell(
+    '<p style="margin: 0 0 15px 0; ' + TF + '">Dear ' + escH(t.pic || 'PIC') + '-san,</p>'
+    + '<p style="margin: 0 0 15px 0; ' + TF + ' line-height: 1.6;">This email is to inform you that your business trip proposal to <strong>' + escH(t.destination || 'N/A') + '</strong> for '
+    + tripDays(t) + ' days, from ' + escH(t.startDate || 'N/A') + ' to ' + escH(t.finishDate || 'N/A') + ', has been rejected. Please find my comment explaining the reason for this decision below:</p>'
+    + '<div style="margin: 20px 0; padding: 15px; background-color: #f8f8f8; border-left: 4px solid #d32f2f;"><p style="margin: 0; ' + TF + ' font-style: italic;">"' + escH(comment || 'No comment provided') + '"</p></div>'
+    + '<p style="margin: 30px 0 0 0; ' + TF + ' line-height: 1.6;">Best regards,<br/>' + TRIP_SIGN + '</p>');
 }
 
 // ---------------- HÀNG MẪU ----------------
@@ -192,7 +244,7 @@ function groupRows(list) {
     if (cell(r, c.DIR_COMMENT)) g.dirComment = cell(r, c.DIR_COMMENT);
     if (cell(r, c.MGR_COMMENT)) g.mgrComment = cell(r, c.MGR_COMMENT);
     const m = money(cell(r, c.TOTAL)); g.total += m;
-    g.lines.push({ type: cell(r, c.TYPE), material: cell(r, c.MATERIAL), qty: cell(r, c.QTY), unit: cell(r, c.UNIT).replace('#REF!', ''), money: m });
+    g.lines.push({ customer: cust, type: cell(r, c.TYPE), material: cell(r, c.MATERIAL), qty: cell(r, c.QTY), unit: cell(r, c.UNIT).replace('#REF!', ''), money: m });
   });
   return { order, map };
 }
@@ -237,22 +289,51 @@ async function sampleDecide(no, action, comment) {
   });
   await writeCells(s.id, w);
 
-  // 2) GỬI EMAIL SAU: To = PIC + HOD, CC = kho
+  // 2) GỬI EMAIL SAU — cùng mẫu & người nhận với processApprovalLevel_ (cấp Director) của script Hàng mẫu v5.6:
+  //    To = PIC + HOD (trừ người duyệt), CC = người duyệt + mmh.backoffice + kho; ghi nhật ký vào tab _EmailLog
   const item = sampleItem(g, gs.t.gid); let note;
+  const subject = (action === 'approve' ? '[Approved by Director]' : '[Rejected by Director]') + ' Sample Request_' + no + '_' + g.month + '_by ' + g.pic;
+  let to = [], cc = [];
   try {
-    let picEmail = Object.keys(s.emailMap).find(e => s.emailMap[e].toLowerCase() === g.pic.toLowerCase()) || (g.pic.includes('@') ? g.pic : '');
-    const to = uniqEmails([picEmail].concat(s.hodEmails), [Auth.email]);
-    const cc = uniqEmails(s.stockEmails, to);
-    const custs = g.customers.join(', ') || 'N/A';
-    await sendMail(to, cc, (action === 'approve' ? '[Approved by Director]' : '[Rejected by Director]') + ' Sample Request_' + no + '_' + g.month + '_by ' + g.pic,
-      '<p><b>Dear All,</b></p>' + (action === 'approve'
-        ? '<p>I hereby approve proposal No <b>' + escH(no) + '</b> for customer <b>' + escH(custs) + '</b>.</p>'
-        : '<p>Proposal No <b>' + escH(no) + '</b> for customer <b>' + escH(custs) + '</b> has been rejected:</p><p style="color:#a94442"><b>' + escH(comment) + '</b></p>')
-      + '<p>Details:</p>' + mailTable(g.lines.map(l => [l.type + ' · ' + l.material, l.qty + ' ' + l.unit]))
-      + '<p><a href="' + item.link + '">Open in Google Sheet</a></p><p>Best regards,<br>Nguyen Ha</p>');
+    const picEmail = Object.keys(s.emailMap).find(e => s.emailMap[e].toLowerCase() === g.pic.toLowerCase()) || (g.pic.includes('@') ? g.pic : '');
+    to = uniqEmails([picEmail].concat(s.hodEmails), [Auth.email]);
+    cc = uniqEmails([Auth.email].concat(s.alwaysCc, s.stockEmails), to);
+    await sendMail(to, cc, subject, sampleMailHTML(g, no, action, comment), { senderName: 'MMH Sample Approval' });
     note = 'đã gửi email cho ' + to.join(', ');
-  } catch (e) { note = '⚠ kết quả đã ghi nhưng email lỗi: ' + e.message; }
+    sampleLog(action, to, cc, subject, 'OK');
+  } catch (e) { note = '⚠ kết quả đã ghi nhưng email lỗi: ' + e.message; sampleLog(action, to, cc, subject, 'FAILED: ' + e.message); }
   return { message: (action === 'approve' ? '✅ Đã duyệt' : '❌ Đã từ chối') + ' đề xuất hàng mẫu No ' + no + ' (' + valid.length + ' dòng). ' + note };
+}
+
+const SAMPLE_LINK = 'https://docs.google.com/spreadsheets/d/1qoMcP-xdiaRzMvwCw4WSZmaWyDTgKnsq2QPNe4X5AzU/edit?gid=1348114428#gid=1348114428';
+function sampleMailHTML(g, no, action, comment) {
+  const custs = g.customers.join(', ') || 'N/A', statusText = action === 'approve' ? 'Approved by Director' : 'Rejected by Director';
+  const lbl = 'style="width:130px;font-weight:bold;background:#f0f0f0;color:#333;padding:8px 10px;vertical-align:top;font-size:13px;"';
+  const val = 'style="padding:8px 10px;font-size:13px;"';
+  let items = '<table border="1" cellpadding="5" cellspacing="0" style="border-collapse:collapse;font-family:Calibri,sans-serif;font-size:12px;margin:8px 0;width:100%;">'
+    + '<tr style="background:#555;color:#fff;font-weight:bold;"><td style="width:45px;">No.</td><td style="width:55px;">Month</td><td style="width:50px;">PIC</td><td>Customer</td><td style="width:85px;">Type</td><td>Material Name</td><td style="width:50px;">Qty</td><td style="width:40px;">Unit</td></tr>';
+  g.lines.forEach((l, i) => { items += '<tr style="background:' + (i % 2 ? '#f7f7f7' : '#fff') + ';"><td>' + escH(no) + '</td><td>' + escH(g.month) + '</td><td>' + escH(g.pic) + '</td><td>'
+    + escH(l.customer || custs) + '</td><td>' + escH(l.type) + '</td><td>' + escH(l.material) + '</td><td>' + escH(l.qty) + '</td><td>' + escH(l.unit) + '</td></tr>'; });
+  items += '</table>';
+  const detail = '<table border="1" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-family:Calibri,sans-serif;font-size:13px;margin:15px 0;width:100%;max-width:750px;">'
+    + '<tr><td ' + lbl + '>Requester</td><td ' + val + '>' + escH(g.pic) + '</td></tr>'
+    + '<tr><td ' + lbl + '>Department</td><td ' + val + '>Vietnam Marketing & Sales Department</td></tr>'
+    + '<tr><td ' + lbl + '>Purpose of Request</td><td ' + val + '>' + items + '</td></tr>'
+    + '<tr><td ' + lbl + '>Deadline Approval</td><td ' + val + '>' + nowVN().date + '</td></tr>'
+    + '<tr><td ' + lbl + '>Amount (if any)</td><td ' + val + '></td></tr>'
+    + '<tr><td ' + lbl + '>Link File</td><td ' + val + '><a href="' + SAMPLE_LINK + '">' + SAMPLE_LINK + '</a></td></tr>'
+    + '<tr><td ' + lbl + '>Approver</td><td ' + val + '>Manager - Tuyen / Hoa | General Director - Ha</td></tr>'
+    + '<tr><td ' + lbl + '>Approval Status</td><td ' + val + '><b>' + statusText + '</b></td></tr></table>';
+  const head = action === 'approve'
+    ? '<p><b>Dear All,</b></p><p>I hereby approve proposal No <b>' + escH(no) + '</b> for customer <b>' + escH(custs) + '</b>.</p><p>Details:</p>'
+    : '<p><b>Dear All,</b></p><p>Proposal No <b>' + escH(no) + '</b> for customer <b>' + escH(custs) + '</b> has been rejected:</p><p style="color:#a94442;"><b>' + escH(comment) + '</b></p><p>Details:</p>';
+  return '<div style="font-family:Calibri,sans-serif;font-size:14px;color:#222;line-height:1.6;">' + head + detail
+    + '<p>👉 <a href="' + SAMPLE_LINK + '">Please access this link to review the proposal details</a></p><br><p>Regards,</p></div>';
+}
+function sampleLog(action, to, cc, subject, result) {
+  const n = nowVN();
+  gw('append', { backend: CFG.sample.backend, tab: '_EmailLog', values: [n.date + ' ' + n.time + ':' + n.sec, Auth.email + ' (MMH Approval app)',
+    action === 'approve' ? 'Director Approve' : 'Director Reject', to.join(','), cc.join(','), subject, result] }).catch(() => {});
 }
 
 // ---------------- API cho giao diện ----------------
