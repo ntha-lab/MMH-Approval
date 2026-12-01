@@ -423,42 +423,6 @@ function expenseTotalFmt(lines, field) { const t = curTotals(lines, field); cons
 const EXP_TD = 'border:1px solid #d0d0d0; padding:6px;';
 const EXP_TH = 'border:1px solid #d0d0d0; padding:8px; background-color:#f0f0f0; text-align:center; font-family:Calibri, sans-serif; font-size:11pt; font-weight:700;';
 function expenseHead() { return '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta http-equiv="x-apple-disable-message-reformatting"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"></head><body style="margin:0; padding:0; background:#ffffff;">'; }
-function expenseApprovedHTML(g, link, director) {
-  const rows = g.lines.map(l => '<tr><td style="' + EXP_TD + ' text-align:center;">' + l.row + '</td><td style="' + EXP_TD + '">' + escH(l.desc || 'No description') + '</td><td style="' + EXP_TD + ' text-align:center;">'
-    + escH(l.proposalMonth) + '</td><td style="' + EXP_TD + ' text-align:center;">' + escH(l.reqMonth) + '</td><td style="' + EXP_TD + ' text-align:right;">' + expenseMoneyEN(l.est, l.cur)
-    + '</td><td style="' + EXP_TD + ' text-align:right;">' + expenseMoneyEN(l.approved, l.cur) + '</td></tr>').join('');
-  const folder = g.folderUrl ? '<li style="margin:4px 0;">Please update required documents for Accounting at: <a href="' + escH(g.folderUrl) + '" style="color:#1a73e8; text-decoration:underline; font-weight:600;" target="_blank">' + escH(g.doc) + '</a></li>'
-    : '<li style="margin:4px 0;">Please update required documents for Accounting</li>';
-  const tf = 'border:1px solid #d0d0d0; padding:10px; font-family:Calibri, sans-serif; font-size:11pt; color:#000000;';
-  return expenseHead() + '<div style="max-width:900px; margin:0 auto; padding:20px; font-family:Calibri, Arial, sans-serif; font-size:11pt; color:#000000; line-height:1.4;">'
-    + '<h2 style="margin:0 0 12px 0; font-size:14pt; font-weight:700; color:#000000;">DIRECTOR FINAL APPROVAL</h2>'
-    + '<p style="margin:0 0 8px 0;">Dear ' + escH(g.pic || 'Unknown PIC') + ',</p><p style="margin:0 0 12px 0;">Your expense request has been approved by the Director and is ready for processing.</p>'
-    + '<div style="margin:12px 0 16px 0;"><span style="font-weight:700;">Document:&nbsp;</span><span>' + escH(g.type) + ' - ' + escH(g.doc) + '</span><br><span style="font-weight:700;">Approved by Director:&nbsp;</span><span>' + escH(director) + '</span></div>'
-    + '<table role="table" cellspacing="0" cellpadding="0" style="width:100%; border-collapse:collapse; margin:12px 0;"><thead><tr>'
-    + ['Row', 'Description', 'Proposal Month', 'Expensed Record Month', 'Estimate Amount', 'Approved Amount'].map(h => '<th style="' + EXP_TH + '">' + h + '</th>').join('')
-    + '</tr></thead><tbody>' + rows + '</tbody><tfoot><tr style="background-color: #f5f5f5; font-weight: bold;"><td colspan="4" style="text-align:right; ' + tf + '">Total:</td>'
-    + '<td style="text-align:right; ' + tf + '">' + expenseTotalFmt(g.lines, 'est') + '</td><td style="text-align:right; ' + tf + '">' + expenseTotalFmt(g.lines, 'approved') + '</td></tr></tfoot></table>'
-    + '<div style="margin:16px 0 0 0;"><div style="font-weight:700; margin:0 0 6px 0;">Next steps</div><ul style="margin:0; padding-left:18px;">' + folder
-    + '<li style="margin:4px 0;">Accounting will verify and process payment</li><li style="margin:4px 0;">Track status in the expense sheet</li></ul></div>'
-    + '<p style="margin:16px 0 0 0;"><a href="' + escH(link || '#') + '" style="color:#000000; text-decoration:underline;">Open Expense Sheet</a></p></div></body></html>';
-}
-function expenseRejectedHTML(g, link, comment) {
-  const rows = g.lines.map((l, i) => '<tr><td style="' + EXP_TD + ' text-align:center;">' + l.row + '</td><td style="' + EXP_TD + ' text-align:center;">' + (i + 1) + '</td><td style="' + EXP_TD + '">' + escH(l.desc || 'No description')
-    + '</td><td style="' + EXP_TD + ' text-align:center;">' + escH(l.qty) + '</td><td style="' + EXP_TD + ' text-align:center;">' + escH(l.unit) + '</td><td style="' + EXP_TD + ' text-align:right;">' + expenseMoneyFmt(l.approved, l.cur)
-    + '</td><td style="' + EXP_TD + ' text-align:left;">' + escH(comment) + '</td></tr>').join('');
-  const th = 'border:1px solid #d0d0d0; padding:8px; font-weight:700;';
-  return expenseHead() + '<div style="max-width:1000px; margin:0 auto; padding:20px; font-family:Calibri, Arial, sans-serif; font-size:11pt; color:#000000; line-height:1.4;">'
-    + '<h2 style="margin:0 0 12px 0; font-size:14pt; font-weight:700; color:#000000;">EXPENSE REQUEST REJECTED BY DIRECTOR</h2>'
-    + '<p style="margin:0 0 8px 0;">Dear ' + escH(g.pic || 'Unknown PIC') + ',</p><p style="margin:0 0 12px 0;">Your expense request has <span style="font-weight:700;">not</span> been approved by the Director. Please review the comments below and update your submission if necessary.</p>'
-    + '<div style="margin:12px 0;"><div style="font-weight:700;">Document:</div><div>' + escH(g.type) + ' - ' + escH(g.doc) + '</div></div>'
-    + '<table style="width:100%; border-collapse:collapse; margin:16px 0; font-size:10pt;"><thead><tr style="background:#f5f5f5;">'
-    + '<th style="' + th + ' text-align:center;">Row</th><th style="' + th + ' text-align:center;">No</th><th style="' + th + '">Description</th><th style="' + th + ' text-align:center;">Qty</th><th style="' + th + ' text-align:center;">Unit</th><th style="' + th + ' text-align:right;">Approved Amount</th><th style="' + th + '">Director Comment</th>'
-    + '</tr></thead><tbody>' + rows + '</tbody><tfoot><tr style="background:#f5f5f5;"><td colspan="5" style="border:1px solid #d0d0d0; padding:8px; text-align:right; font-weight:700;">Total Rejected:</td><td style="border:1px solid #d0d0d0; padding:8px; text-align:right; font-weight:700;">'
-    + expenseTotalFmt(g.lines, 'approved') + '</td><td style="border:1px solid #d0d0d0;"></td></tr></tfoot></table>'
-    + '<div style="margin:16px 0 0 0; border-left:3px solid #d32f2f; padding-left:12px;"><div style="font-weight:700; margin:0 0 6px 0;">Next steps</div><ul style="margin:0; padding-left:18px;"><li style="margin:4px 0;">Review the Director\'s comments carefully</li><li style="margin:4px 0;">Make necessary corrections to your expense request</li><li style="margin:4px 0;">Re-submit through your HOD for approval</li></ul></div>'
-    + '<p style="margin:16px 0 0 0;"><a href="' + escH(link || '#') + '" style="color:#000000; text-decoration:underline;">Open Expense Management Sheet</a></p>'
-    + '<div style="margin-top:20px; font-size:10pt;"><div><span style="font-weight:700;">Generated:</span> ' + new Date().toLocaleString() + '</div><div>This is an automated notification from the Expense Approval System.</div></div></div></body></html>';
-}
 let PROFILES = null;
 async function expenseProfiles() {
   if (PROFILES) return PROFILES;
@@ -478,27 +442,36 @@ const V7TD = 'border:1px solid #d0d0d0;padding:6px;';
 function v7Table(cols, rows, foot) {
   let h = '<table cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;margin:10px 0;font-size:10.5pt;"><thead><tr>'
     + cols.map(c => '<th style="' + V7TD + 'background:#f2f2f2;text-align:' + (c[1] || 'left') + ';font-weight:700;">' + c[0] + '</th>').join('') + '</tr></thead><tbody>'
-    + rows.map(r => '<tr>' + r.map((v, i) => '<td style="' + V7TD + 'text-align:' + (cols[i][1] || 'left') + ';">' + v + '</td>').join('') + '</tr>').join('') + '</tbody>';
+    + rows.map(r => '<tr>' + r.map((v, i) => '<td style="' + V7TD + 'text-align:' + (cols[i][1] || 'left') + ';' + (cols[i][1] === 'right' ? 'white-space:nowrap;' : '') + '">' + v + '</td>').join('') + '</tr>').join('') + '</tbody>';
   const pad = cols.length - foot.span - foot.cells.length;
   h += '<tfoot><tr style="background:#f5f5f5;font-weight:700;"><td colspan="' + foot.span + '" style="' + V7TD + 'text-align:right;">' + foot.label + '</td>'
-    + foot.cells.map(c => '<td style="' + V7TD + 'text-align:right;">' + c + '</td>').join('') + (pad > 0 ? '<td colspan="' + pad + '" style="' + V7TD + '"></td>' : '') + '</tr></tfoot>';
+    + foot.cells.map(c => '<td style="' + V7TD + 'text-align:right;white-space:nowrap;">' + c + '</td>').join('') + (pad > 0 ? '<td colspan="' + pad + '" style="' + V7TD + '"></td>' : '') + '</tr></tfoot>';
   return h + '</table>';
 }
 function v7Amt(n, cur) { return (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: (!cur || cur === 'VND') ? 0 : 2 }) + (cur ? ' ' + cur : ''); }
 function v7Tot(lines, f) { const t = curTotals(lines, f); const p = Object.keys(t).filter(k => t[k] > 0).map(k => v7Amt(t[k], k)); return p.length ? p.join(' + ') : '0'; }
 function v7Month(k) { k = String(k || ''); return k.length === 6 ? k.slice(0, 4) + '-' + k.slice(4) : k; }
 function v7List(title, list) { return '<div style="margin:14px 0 0;"><b>' + title + '</b><ul style="margin:6px 0 0;padding-left:18px;">' + list.map(i => '<li style="margin:3px 0;">' + i + '</li>').join('') + '</ul></div>'; }
-function v6oldApprovedHTML(g, link, director) {
-  const rows = g.lines.map((l, i) => '<tr style="background-color: ' + (i % 2 === 0 ? '#ffffff' : '#f8f9fa') + ';"><td style="border: 1px solid #dee2e6; padding: 8px; text-align: center;">' + l.row + '</td><td style="border: 1px solid #dee2e6; padding: 8px; text-align: center;">' + (i + 1)
-    + '</td><td style="border: 1px solid #dee2e6; padding: 8px;">' + escH(l.desc || 'No description') + '</td><td style="border: 1px solid #dee2e6; padding: 8px; text-align: center;">' + escH(l.qty || 'N/A') + '</td><td style="border: 1px solid #dee2e6; padding: 8px; text-align: center;">'
-    + escH(l.unit || 'N/A') + '</td><td style="border: 1px solid #dee2e6; padding: 8px; text-align: right;">' + expenseMoneyFmt(l.approved, l.cur) + '</td></tr>').join('');
-  return '<!DOCTYPE html><html><head><meta charset="UTF-8"><style>body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #f5f5f5; } .container { background-color: white; padding: 20px; border-radius: 8px; max-width: 900px; margin: 0 auto; } table { width: 100%; border-collapse: collapse; margin: 15px 0; } th, td { padding: 8px; border: 1px solid #dee2e6; text-align: left; font-size: 12px; } th { background-color: #2196F3; color: white; font-weight: bold; text-align: center; } .header { background-color: #e3f2fd; padding: 15px; border-radius: 6px; margin-bottom: 20px; } .button { display: inline-block; padding: 12px 24px; background-color: #2196F3; color: white; text-decoration: none; border-radius: 4px; margin: 10px 0; } .success-banner { background-color: #4CAF50; color: white; padding: 15px; text-align: center; font-weight: bold; margin-bottom: 20px; border-radius: 6px; }</style></head><body><div class="container">'
-    + '<div class="success-banner">✅ DIRECTOR APPROVED - EXPENSE REQUEST FINALIZED</div><h2 style="color: #1976d2;">Director Final Approval Notification</h2><p>Dear ' + escH(g.pic) + ',</p><p><strong>Great news!</strong> Your expense request has received final approval from the Director and is now ready for processing.</p>'
-    + '<div class="header"><strong>Document:</strong> ' + escH(g.type) + ' - ' + escH(g.doc) + '<br><strong>Approved by Director:</strong> ' + escH(director) + '<br><strong>Status:</strong> ✅ Final Approval Complete<br><strong>Next Step:</strong> Document processing by Accounting</div>'
-    + '<h3>Approved Items Details:</h3><table><thead><tr><th>Row</th><th>No</th><th>Name/Description</th><th>Qty</th><th>Unit</th><th>Approved Amount</th></tr></thead><tbody>' + rows + '</tbody><tfoot><tr style="background-color: #e3f2fd; font-weight: bold;"><td colspan="5" style="text-align: right;">Final Approved Total:</td><td style="text-align: right;">' + expenseTotalFmt(g.lines, 'approved') + '</td></tr></tfoot></table>'
-    + '<div style="background-color: #e8f5e8; padding: 15px; border-radius: 6px; margin: 20px 0;"><h4 style="color: #2e7d32; margin-top: 0;">📋 What Happens Next:</h4><ul style="margin-bottom: 0;"><li><strong>Document Submission:</strong> Please submit hard copies of all receipts/documents to Accounting</li><li><strong>Processing:</strong> Accounting will verify documents and process payment</li><li><strong>Payment:</strong> Approved amount will be processed according to company payment schedule</li><li><strong>Status Tracking:</strong> Monitor status in the expense management sheet</li></ul></div>'
-    + '<div style="text-align: center; margin: 20px 0;"><a href="' + escH(link) + '" class="button">View Details in Expense Sheet</a></div>'
-    + '<div style="background-color: #f8f9fa; padding: 15px; border-radius: 6px; margin-top: 20px; font-size: 12px; color: #6c757d;"><strong>Important Notes:</strong><ul style="margin: 5px 0;"><li>This is the final approval - no further approvals required</li><li>Please submit hard documents to Accounting within 3 business days</li><li>Keep this email for your records</li></ul><hr style="border: none; border-top: 1px solid #ddd; margin: 10px 0;"><strong>Director Final Approval</strong> | Generated by Expense Approval System v6.2 | ' + new Date().toISOString() + '</div></div></body></html>';
+// Mẫu email chung (Director duyệt / từ chối) — kiểu tối giản Calibri 11pt như các script chi phí
+function expenseMail(g, action, comment, link) {
+  const ok = action === 'approve';
+  const cols = [['Row', 'center'], ['Description'], ['Qty', 'center'], ['Proposal Month', 'center'], ['Expensed Record Month', 'center'], ['Payment Type'],
+    ['Estimate Amount', 'right'], [ok ? 'Approved Amount' : 'HOD Approved Amount', 'right']].concat(ok ? [] : [['Director Comment']]);
+  const rows = g.lines.map(l => [l.row, escH(l.desc || 'No description'), escH((l.qty + ' ' + l.unit).trim()), v7Month(l.proposalMonth), v7Month(l.reqMonth),
+    escH(l.payType || ''), v7Amt(l.est, l.cur), v7Amt(l.approved, l.cur)].concat(ok ? [] : [escH(comment)]));
+  const table = v7Table(cols, rows, { span: 6, label: ok ? 'Total:' : 'Total Rejected:', cells: [v7Tot(g.lines, 'est'), v7Tot(g.lines, 'approved')] });
+  const info = '<p><b>Document:</b> ' + escH(g.type) + ' - ' + escH(g.doc) + '<br><b>PIC:</b> ' + escH(g.pic)
+    + (g.reqDate ? '<br><b>Required date:</b> ' + escH(g.reqDate) : '') + (g.payType ? '<br><b>Payment type:</b> ' + escH(g.payType) : '')
+    + '<br><b>' + (ok ? 'Approved' : 'Reviewed') + ' by Director:</b> ' + escH(Auth.email) + '</p>';
+  if (ok) {
+    const folder = g.folderUrl ? 'Please upload the required documents for Accounting at: <a href="' + escH(g.folderUrl) + '" style="color:#1a73e8;font-weight:600;">📁 ' + escH(g.doc) + '</a>'
+      : 'Please submit the required documents to Accounting';
+    return v7Mail('DIRECTOR FINAL APPROVAL', '<p>Dear ' + escH(g.pic) + ',</p><p>Your expense request has been approved by the Director and is ready for processing.</p>' + info, table,
+      v7List('Next steps', [folder, 'Update actual purchase info (After Purchase Update) after paying', 'Accounting will verify documents and process payment']), link);
+  }
+  return v7Mail('EXPENSE REQUEST REJECTED BY DIRECTOR', '<p>Dear ' + escH(g.pic) + ',</p><p>Your expense request has <b>not</b> been approved by the Director. Please review the comment below and update your submission if necessary.</p>'
+    + info + '<div style="margin:10px 0;padding:10px 14px;background:#f8f8f8;border-left:4px solid #d32f2f;font-style:italic;">"' + escH(comment) + '"</div>', table,
+    v7List('Next steps', ["Review the Director's comment carefully", 'Correct the row(s) in the sheet (rows are unlocked)', 'Re-submit through your HOD for approval']), link);
 }
 async function expenseDecide(id, action, comment) {
   const s = CFG.expense, c = s.col, i = id.indexOf('|'), backend = id.slice(0, i), doc = id.slice(i + 1);
@@ -538,30 +511,13 @@ async function expenseDecide(id, action, comment) {
       { range: T + '!' + c.LOCK + r, value: false }, { range: T + '!' + c.PROPOSE + r, value: '' }); });
     await writeTo(backend, w);
   }
-  // 3) GỬI EMAIL SAU — đúng mẫu & người nhận của phiên bản script trong file đó
+  // 3) GỬI EMAIL SAU — MỘT MẪU CHUNG cho mọi file chi phí; người nhận vẫn theo đúng file (v6: AE/AF/AG, v7: bảng PIC)
   try {
     const to = rawEmails([picMail, hodMail]);
     const cc = action === 'approve' ? rawEmails([ccMail], to) : [];
-    let subject, html;
-    if (kind === 'v7') {
-      subject = (action === 'approve' ? '[Director Approved] - ' : '[Director Rejected] - ') + g.pic + ' - ' + g.type + ' - ' + doc;
-      if (action === 'approve') {
-        const folder = g.folderUrl ? 'Please upload the required documents for Accounting at: <a href="' + escH(g.folderUrl) + '" style="color:#1a73e8;font-weight:600;">📁 ' + escH(doc) + '</a>' : 'Please submit the required documents to Accounting';
-        html = v7Mail('DIRECTOR FINAL APPROVAL', '<p>Dear ' + escH(g.pic) + ',</p><p>Your expense request has been approved by the Director and is ready for processing.</p><p><b>Document:</b> ' + escH(g.type) + ' - ' + escH(doc) + '<br><b>Approved by Director:</b> ' + escH(Auth.email) + '</p>',
-          v7Table([['Row', 'center'], ['Description'], ['Proposal Month', 'center'], ['Expensed Record Month', 'center'], ['Estimate Amount', 'right'], ['Approved Amount', 'right']],
-            g.lines.map(l => [l.row, escH(l.desc), v7Month(l.proposalMonth), v7Month(l.reqMonth), v7Amt(l.est, l.cur), v7Amt(l.approved, l.cur)]), { span: 4, label: 'Total:', cells: [v7Tot(g.lines, 'est'), v7Tot(g.lines, 'approved')] }),
-          v7List('Next steps', [folder, 'Update actual purchase info via 📝 PIC Menu > After Purchase Update', 'Accounting will verify and process payment']), link);
-      } else {
-        html = v7Mail('EXPENSE REQUEST REJECTED BY DIRECTOR', '<p>Dear ' + escH(g.pic) + ',</p><p>Your expense request has <b>not</b> been approved by the Director. Please review the comments below and update your submission if necessary.</p><p><b>Document:</b> ' + escH(g.type) + ' - ' + escH(doc) + '</p>',
-          v7Table([['Row', 'center'], ['No', 'center'], ['Description'], ['Qty', 'center'], ['Unit', 'center'], ['Approved Amount', 'right'], ['Director Comment']],
-            g.lines.map((l, k) => [l.row, k + 1, escH(l.desc), escH(l.qty), escH(l.unit), v7Amt(l.approved, l.cur), escH(comment)]), { span: 5, label: 'Total Rejected:', cells: [v7Tot(g.lines, 'approved')] }),
-          v7List('Next steps', ["Review the Director's comments carefully", 'Correct the row(s) in the sheet (rows are unlocked)', 'Re-submit via 📝 PIC Menu > Expense Proposal (goes through HOD again)']), link);
-      }
-    } else {
-      subject = (action === 'approve' ? '[Director Approved]' : '[Director Rejected]') + ' - ' + g.type + ' - ' + doc;
-      html = action === 'approve' ? (kind === 'v6old' ? v6oldApprovedHTML(g, link, Auth.email) : expenseApprovedHTML(g, link, Auth.email)) : expenseRejectedHTML(g, link, comment);
-    }
-    const sent = await sendMail(to, cc, subject, html, { senderName: prof.senderName || '', replyTo: '', domain: prof.mailDomain || undefined });
+    const subject = (action === 'approve' ? '[Director Approved] - ' : '[Director Rejected] - ') + g.pic + ' - ' + g.type + ' - ' + doc;
+    const sent = await sendMail(to, cc, subject, expenseMail(g, action, comment, link),
+      { senderName: 'MMH Expense Approval', replyTo: '', domain: 'mani.inc' });
     notes.push('đã gửi email cho ' + sent.to.join(', '));
   } catch (e) { notes.push('⚠ kết quả đã ghi nhưng email lỗi: ' + e.message); }
   return { message: (action === 'approve' ? '✅ Đã duyệt ' : '❌ Đã từ chối ') + g.type + ' ' + doc + ' (' + g.rows.length + ' dòng). ' + notes.join('; ') };
