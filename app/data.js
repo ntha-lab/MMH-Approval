@@ -4,6 +4,7 @@
 // Logic duyệt giống script gốc: kiểm tra lại trạng thái → GHI SHEET TRƯỚC → gửi email SAU.
 // ============================================================
 
+const APP_VERSION = 16;
 const CFG = {
   approvers: ['nt.ha@manimedicalhanoi.com'],
   primaryDomain: 'manimedicalhanoi.com',
