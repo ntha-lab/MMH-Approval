@@ -50,6 +50,9 @@ App tự đối chiếu ngầm và **chỉ đưa ra điểm bất thường**: �
   ngày cần / tháng ghi nhận bất thường; tạm ứng (nhắc quyết toán).
 - Trùng lặp với khoản đã duyệt / đang chờ ở **mọi file chi phí** — chỉ khi cùng số tiền và cùng người / nội dung gần như y hệt / số lẻ hiếm,
   không khác nơi đến, ngày đi, "tháng N" (công tác phí theo mức chuẩn trùng nhau là bình thường).
+- **Đối tác hợp tác** (file "202603 KOL - PARTNER COOPERATION EXPENSE", tab CHI PHÍ HỢP TÁC — đọc trực tiếp, cập nhật là app dùng ngay;
+  từ khoá nhận diện & mức tối đa ở tab `Doi tac` của Sheet định mức): khoản chi nhắc tên đối tác → hiện quy định đã thoả thuận,
+  ⚠ vượt mức tối đa / sự kiện, ⚠ đối tác không xuất hoá đơn; phí KOL / sự kiện nhắc tên bác sĩ có trong bảng → nhắc đối tác hợp tác tương ứng.
 - So với các khoản cùng nhóm (KOL/báo cáo viên, khách sạn, sự kiện, vé máy bay…) đã duyệt 13 tháng qua; nếu cao nhất và vượt trung vị >30%
   thì báo ⚠ và hiện 3 khoản tương tự gần nhất để tham khảo.
 

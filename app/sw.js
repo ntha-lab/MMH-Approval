@@ -1,6 +1,6 @@
 // Lưu sẵn giao diện để app mở nhanh / dùng khi mất mạng; luôn hỏi lại máy chủ bản mới (không dùng bản cũ trong bộ nhớ trình duyệt).
-const CACHE = 'mmh-approval-v31';
-const SHELL = ['./', './index.html', './config.js?v=31', './data.js?v=31', './team.js?v=31', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+const CACHE = 'mmh-approval-v32';
+const SHELL = ['./', './index.html', './config.js?v=32', './data.js?v=32', './team.js?v=32', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))));

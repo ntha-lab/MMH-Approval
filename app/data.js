@@ -4,7 +4,7 @@
 // Logic duyệt giống script gốc: kiểm tra lại trạng thái → GHI SHEET TRƯỚC → gửi email SAU.
 // ============================================================
 
-const APP_VERSION = 31;
+const APP_VERSION = 32;
 const CFG = {
   approvers: ['nt.ha@manimedicalhanoi.com'],
   primaryDomain: 'manimedicalhanoi.com',
@@ -160,6 +160,7 @@ async function teamInboxOld() { const d = await gw('xInbox'); d.reviews = {}; re
 function teamReview(d, refs) {
   RULES = parseRules(refs.rules || []); RANKS = parseRanks(refs.ranks || []);
   CLASSES = parseClasses(refs.classes && refs.classes.length ? refs.classes : DEFAULT_CLASSES);
+  PARTNERS = parsePartners(refs.partners, refs.partnerKeys);
   const H = (d.history || []).map(h => ({ doc: h[0], pic: h[1], date: parseDMY(h[2]), desc: h[3], amt: Number(h[4]) || 0, cur: String(h[5] || 'VND').toUpperCase(),
     qty: h[6], unit: h[7], code: h[8], backend: h[9] }));
   const trips = (refs.trips || []).map(t => ({ no: t[0], pic: t[1], co: t[2] || '', dest: t[3] || '', a: parseDMY(t[4]), b: parseDMY(t[5]), status: t[6] || '' })).filter(t => t.a && t.b);
@@ -746,6 +747,40 @@ function refsFor(l, x, H, d0) {
     pic: c.h.pic, doc: c.h.doc, desc: c.h.desc, amt: c.h.amt, qty: (c.h.qty + ' ' + c.h.unit).trim(), file: c.h.backend }));
   return { row: l.row, desc: l.desc, amt: l.approved, group: grp, n, min: amts[0], med, max: amts[n - 1], pos, items };
 }
+// ---------- ĐỐI TÁC HỢP TÁC (file 202603 KOL - PARTNER COOPERATION EXPENSE + tab "Doi tac" của Sheet định mức) ----------
+let PARTNERS = [];
+function pkey(s) { return fold(s).toLowerCase().replace(/\s+/g, ' ').trim(); }
+function parsePartners(rows, keys) {
+  const K = {}; (keys || []).forEach(k => { K[pkey(k[0])] = k; });
+  return (rows || []).map(r => {
+    const name = String(r[0] || '').trim(), k = K[pkey(name)] || [];
+    const docs = []; String(r[2] || '').replace(/D\s*R\.?\s*([A-Za-zÀ-ỹĐđ]+(?:[ \t]+(?![Dd][Rr]\b)[A-ZÀ-ỸĐ][A-Za-zÀ-ỹĐđ]*)?)/gu, (m, n) => { docs.push(n.trim()); return m; });
+    return { name: name.replace(/\s*\n\s*/g, ' · '), fee: String(r[1] || '').trim(), events: String(r[2] || '').trim(), invoice: /true/i.test(r[3]) ? true : /false/i.test(r[3]) ? false : null,
+      contact: String(r[5] || '').trim().split('\n')[0], kws: splitList(k[1]).map(kwRe), max: money(k[2]), unit: String(k[3] || '').trim(), note: String(k[4] || '').trim(),
+      doctors: docs, docRe: docs.map(n => new RegExp('(?:^|[^\\p{L}])(?:dr|bs|bsy|bác sĩ|bac si|ts)\\.?\\s*(?:[\\p{L}]+\\s+){0,3}?' + escRe(fold(n).toLowerCase()) + '(?![\\p{L}])', 'iu')) };
+  }).filter(p => p.name);
+}
+function partnerChecks(v, add) {
+  if (!PARTNERS.length) return;
+  const seen = {};
+  v.lines.forEach(l => {
+    const d = l.desc || '', fd = fold(d).toLowerCase(), amt = l.cur === 'VND' ? l.approved : 0;
+    PARTNERS.forEach(p => {
+      const grp = groupOf(d), evt = !grp || grp === 'Phí KOL / báo cáo viên' || grp === 'Sự kiện / hội nghị';
+      const byName = p.kws.some(f => f(d)), doc = byName || !evt ? -1 : p.docRe.findIndex(re => re.test(fd));
+      if (!byName && doc < 0) return;
+      const k = p.name + (byName ? '' : '|dr'); if (seen[k]) return; seen[k] = 1;
+      const inv = p.invoice === false ? ' · ⚠ KHÔNG xuất hoá đơn' : p.invoice ? ' · có hoá đơn' : '';
+      if (byName) {
+        if (p.max && amt > p.max * 1.0001) add('mid', 'Vượt mức hợp tác đã thoả thuận', 'Dòng ' + l.row + ': ' + vndTxt(amt) + ' cho ' + p.name + ' — thoả thuận tối đa ' + vndTxt(p.max) + (p.unit ? '/' + p.unit : '') + ' (' + p.fee.replace(/\n+/g, '; ') + ').');
+        if (p.invoice === false) add('mid', 'Đối tác không xuất hoá đơn', p.name + ': cần chứng từ thay thế (hợp đồng, thư phúc đáp, phiếu thu / xác nhận chuyển khoản) để kế toán ghi nhận.');
+        add('info', 'Chi phí hợp tác đối tác', p.name + ' — quy định: ' + p.fee.replace(/\n+/g, '; ') + inv + (p.contact ? ' · liên hệ: ' + p.contact : '') + '.');
+      } else {
+        add('info', 'Bác sĩ thường hợp tác qua đối tác', 'Dòng ' + l.row + ' nhắc tới Dr. ' + p.doctors[doc] + ' — theo bảng hợp tác, sự kiện của bác sĩ này đi qua ' + p.name + ' (' + p.fee.replace(/\n+/g, '; ') + inv + '). Kiểm tra khoản chi đúng hình thức hợp tác.');
+      }
+    });
+  });
+}
 function reviewItem(x, H, trips, pendAll) {
   const v = x.rv; if (!v) return null;
   const C = [], add = (lv, t, d) => C.push({ lv, t, d: d || '' });
@@ -853,6 +888,7 @@ function reviewItem(x, H, trips, pendAll) {
     add('mid', 'Khoản tạm ứng', 'Dòng ' + l.row + ' là tạm ứng ' + money0(l.approved, l.cur) + '. Kiểm tra đã quyết toán các khoản tạm ứng trước chưa'
       + (P.length ? ': trong 3 tháng qua đã tạm ứng ' + P.length + ' lần, tổng ' + vndTxt(P.reduce((s, h) => s + h.amt, 0)) + ' (' + P.map(h => h.doc).join(', ') + ').' : '.'));
   });
+  partnerChecks(v, add);
   const lv = C.some(c => c.lv === 'high') ? 'high' : C.some(c => c.lv === 'mid') ? 'mid' : 'low';
   return { lv, refs: refs.filter(r => r.flag).map(r => Object.assign(r, { items: r.items.slice(0, 3) })), checks: C.sort((a, b) => ({ high: 0, mid: 1, info: 2, ok: 3 }[a.lv] - { high: 0, mid: 1, info: 2, ok: 3 }[b.lv])) };
 }
@@ -865,7 +901,9 @@ async function reviewInbox(data) {
     sets: [{ name: 'hist', col: c.DIR, values: ['approved'], last: 400 }] }))
     .concat([{ action: 'find', backend: t.backend, tab: t.tab, firstRow: t.first, lastCol: t.last, nonEmpty: [t.col.NO, t.col.PIC],
       sets: [{ name: 'all', col: t.col.NO, prefix: ['1', '2', '3', '4', '5', '6', '7', '8', '9'], last: 500 }] }]);
+  const refsP = gw('xRefs').then(r => { PARTNERS = parsePartners(r.partners, r.partnerKeys); }).catch(() => {});
   const res = await gwAll(reqs);
+  await refsP;
   let HA = [];
   backends.forEach((b, i) => { if (res[i].ok) HA = HA.concat(histLines(b, res[i].data.sets.hist)); });
   const tr = res[backends.length], trips = tr.ok ? tripList(tr.data.sets.all) : null;
