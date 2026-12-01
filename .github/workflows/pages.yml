@@ -25,8 +25,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Build site (app ở gốc + /app/ chuyển về gốc cho link cũ)
+        run: |
+          mkdir -p _site/app
+          cp -r app/. _site/
+          cat > _site/app/index.html <<'HTML'
+          <!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>MMH Approval</title>
+          <meta http-equiv="refresh" content="0; url=../"></head>
+          <body><a href="../">Mở MMH Approval</a><script>location.replace('../'+location.hash);</script></body></html>
+          HTML
+          cp _site/app/index.html _site/404.html
+          sed -i 's#url=../#url=/MMH-Approval/#; s#'"'"'../'"'"'+location.hash#'"'"'/MMH-Approval/'"'"'#; s#href="../"#href="/MMH-Approval/"#' _site/404.html
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: app
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4
