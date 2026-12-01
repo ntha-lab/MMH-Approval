@@ -93,7 +93,13 @@ function rawEmails(list, exclude) { // tách & bỏ trùng nhưng GIỮ NGUYÊN 
   return out;
 }
 function parseDMY(s) { const m = String(s).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? new Date(+m[3], m[2] - 1, +m[1]) : null; }
-function money(s) { const n = parseFloat(String(s).replace(/[^\d.-]/g, '')); return isNaN(n) ? 0 : n; }
+function money(v) { // hiểu cả 1,140,000 · 1.140.000 · 87200 · 1535.51 · 1.535,51
+  let s = String(v == null ? '' : v).replace(/[^\d.,-]/g, '');
+  if (!s) return 0;
+  if (/^-?\d{1,3}([.,]\d{3})+$/.test(s)) s = s.replace(/[.,]/g, '');
+  else { const k = Math.max(s.lastIndexOf('.'), s.lastIndexOf(',')); if (k >= 0) s = s.slice(0, k).replace(/[.,]/g, '') + '.' + s.slice(k + 1); }
+  const n = parseFloat(s); return isNaN(n) ? 0 : n;
+}
 function escH(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function sheetLink(id, gid, row) { return 'https://docs.google.com/spreadsheets/d/' + id + '/edit#gid=' + gid + (row ? '&range=A' + row : ''); }
 
