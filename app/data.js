@@ -32,7 +32,7 @@ const CFG = {
     last: 'AP',
     col: { MONTH: 'B', DATE: 'C', PIC: 'D', TYPE: 'E', DOCNO: 'G', DESC: 'H', QTY: 'I', UNIT: 'J', EST: 'L', CUR: 'M', REQ_DATE: 'N',
       EXP_TYPE: 'O', SUPPLIER: 'P', PAY_TYPE: 'Q', FOLDER: 'R', PROPOSE: 'AD', PIC_EMAIL: 'AE', HOD_EMAIL: 'AF', CC: 'AG',
-      HOD: 'AH', HOD_COMMENT: 'AI', APPROVED_AMT: 'AJ', DIR: 'AK', LOCK: 'AL', REQ_MONTH: 'AM' },
+      HOD: 'AH', HOD_COMMENT: 'AI', APPROVED_AMT: 'AJ', DIR: 'AK', LOCK: 'AL', REQ_MONTH: 'AM', MGMT: 'AN', RATE: 'AO', USD: 'AP', EST_PRICE: 'K' },
     // CONFIG.PIC_MAPPING.parentFolderId của script chi phí (thư mục cha để tạo thư mục chứng từ khi Director duyệt)
     folders: {"manithailand":{"name":"Dao","folder":"1ejJPVIO7kOCY7PKVqQrZSg0OX1NWhV6T"},"manithailand2":{"name":"Somchai","folder":"1jgZbFfAy5rrKUov7bzH2De5v5sx0Nnle"},"manithailand1":{"name":"Sui","folder":"1jgZbFfAy5rrKUov7bzH2De5v5sx0Nnle"},"tt.tuyen":{"name":"Tuyen","folder":"1kLMNVtvq2njjdn1urudi9jT4h5XaUL03"},"nt.ha":{"name":"Nguyen Ha","folder":"1kLMNVtvq2njjdn1urudi9jT4h5XaUL03"},"marketing.mmh":{"name":"Thuong","folder":"1uS3cDPtLLHF2m2O1X-D4tGyHVCUjo0Lt"},"marketing.mmh2":{"name":"Trang","folder":"1e2o3Oz89McHjnbVXehHOWSdKykAaCTI5"},"marketing.mmh1":{"name":"Linh","folder":"1hjRKLCJRqM3yXgWzUtYdGrb-XvY-AXSx"},"mmh.product":{"name":"Giang","folder":"18bzPPU4N_jDLFDRf1cNMN-4rgv_-IuVy"},"mmh.admin":{"name":"Hau","folder":"18bzPPU4N_jDLFDRf1cNMN-4rgv_-IuVy"},"mmh.danang":{"name":"Vinh","folder":"1-yucOYhfEx6C8NJKcHBvMabluz_GDPKF"},"mmh.hanoi":{"name":"Minh Viet","folder":"1-yucOYhfEx6C8NJKcHBvMabluz_GDPKF"},"mmh.saigon":{"name":"Phuong","folder":"1-yucOYhfEx6C8NJKcHBvMabluz_GDPKF"},"mmh.hanoi2":{"name":"Viet Ha","folder":"1q_GN-bqhraCrUaX_nvjERuz56tRNYaYL"},"mmh.saigon2":{"name":"Khang","folder":"1q_GN-bqhraCrUaX_nvjERuz56tRNYaYL"},"vtt.hoa":{"name":"Hoa","folder":"1-Gpq_xjlMPtxvlVzjvuEf-VS1C2f7Rg-"},"mmh.hanoi1":{"name":"Ngoc","folder":"1-Gpq_xjlMPtxvlVzjvuEf-VS1C2f7Rg-"},"ntt.hang":{"name":"Hang","folder":"1VWlOCHBek5GKHjuXmYusBrItOcpRqHao"},"mmh.order":{"name":"Dam Viet","folder":"1VWlOCHBek5GKHjuXmYusBrItOcpRqHao"},"mmh.backoffice":{"name":"Dam Ha","folder":"1VWlOCHBek5GKHjuXmYusBrItOcpRqHao"}}
   },
@@ -375,10 +375,15 @@ function expenseGroups(backend, list) {
     const r = x.v, doc = cell(r, c.DOCNO); if (!doc) return;
     if (!map[doc]) { map[doc] = { backend, doc, rows: [], pic: cell(r, c.PIC), type: cell(r, c.TYPE), month: cell(r, c.MONTH), date: cell(r, c.DATE),
       picEmail: cell(r, c.PIC_EMAIL), hodEmail: cell(r, c.HOD_EMAIL), cc: cell(r, c.CC), status: cell(r, c.DIR), folder: cell(r, c.FOLDER),
-      expType: cell(r, c.EXP_TYPE), payType: cell(r, c.PAY_TYPE), supplier: cell(r, c.SUPPLIER), reqDate: cell(r, c.REQ_DATE), lines: [] }; order.push(doc); }
+      expType: cell(r, c.EXP_TYPE), payType: cell(r, c.PAY_TYPE), supplier: cell(r, c.SUPPLIER), reqDate: cell(r, c.REQ_DATE),
+      recMonth: cell(r, c.REQ_MONTH), mgmt: cell(r, c.MGMT), hodComment: cell(r, c.HOD_COMMENT), usd: 0, lines: [] }; order.push(doc); }
     const g = map[doc];
     g.rows.push(x._row);
+    g.usd += money(cell(r, c.USD));
+    ['reqDate:REQ_DATE', 'payType:PAY_TYPE', 'recMonth:REQ_MONTH', 'expType:EXP_TYPE', 'supplier:SUPPLIER', 'mgmt:MGMT', 'hodComment:HOD_COMMENT'].forEach(kv => {
+      const [k, col] = kv.split(':'), v = cell(r, c[col]); if (v && String(g[k]).indexOf(v) < 0) g[k] = g[k] ? g[k] + ' · ' + v : v; });
     g.lines.push({ row: x._row, desc: cell(r, c.DESC), qty: cell(r, c.QTY), unit: cell(r, c.UNIT), est: money(cell(r, c.EST)),
+      estPrice: cell(r, c.EST_PRICE), reqDate: cell(r, c.REQ_DATE), payType: cell(r, c.PAY_TYPE),
       approved: money(cell(r, c.APPROVED_AMT)) || money(cell(r, c.EST)), cur: (cell(r, c.CUR) || 'VND').toUpperCase(),
       proposalMonth: cell(r, c.MONTH), reqMonth: cell(r, c.REQ_MONTH) });
   });
@@ -387,15 +392,20 @@ function expenseGroups(backend, list) {
 function curTotals(lines, field) { const t = {}; lines.forEach(l => { t[l.cur] = (t[l.cur] || 0) + (l[field] || 0); }); return t; }
 function curText(t) { return Object.keys(t).filter(k => t[k]).map(k => Math.round(t[k]).toLocaleString('vi-VN') + ' ' + (k === 'THB' ? 'BAHT' : k)).join(' + ') || '0'; }
 function expenseItem(g, info) {
-  const tot = curTotals(g.lines, 'approved');
+  const tot = curTotals(g.lines, 'approved'), est = curTotals(g.lines, 'est');
   return {
-    source: 'expense', id: g.backend + '|' + g.doc, no: g.doc, backend: g.backend, pic: g.pic, when: g.month, status: g.status,
-    docType: g.type, desc: g.lines.map(l => l.desc).filter(Boolean).join(' · '), lineCount: g.lines.length,
+    source: 'expense', id: g.backend + '|' + g.doc, no: g.doc, backend: g.backend, pic: g.pic, when: g.recMonth || g.month, whenLabel: 'Ghi nhận',
+    status: g.status, docType: g.type, desc: g.lines.map(l => l.desc).filter(Boolean).join(' · '), lineCount: g.lines.length,
     amount: tot.VND || 0, amountText: curText(tot), purpose: g.expType,
-    fields: [['Chứng từ', g.type + ' · ' + g.doc], ['File', info.name], ['Ngày đề xuất', g.date], ['Cần ngày', g.reqDate],
-      ['Loại chi phí', g.expType], ['Nhà cung cấp', g.supplier], ['Hình thức thanh toán', g.payType], ['Số tiền HOD duyệt', curText(tot)]].filter(f => f[1]),
-    lines: g.lines.map(l => ({ type: 'Dòng ' + l.row, material: l.desc, qty: l.qty, unit: l.unit, money: l.cur === 'VND' ? l.approved : 0,
-      moneyText: Math.round(l.approved).toLocaleString('vi-VN') + ' ' + l.cur })),
+    reqDate: g.reqDate, payType: g.payType, recMonth: g.recMonth, proposalMonth: g.month,
+    chips: [g.reqDate && ['📅', 'Cần ngày ' + g.reqDate], g.payType && ['💳', g.payType], g.recMonth && ['🗓', 'Ghi nhận ' + g.recMonth]].filter(Boolean),
+    fields: [['Chứng từ', g.type + ' · ' + g.doc], ['PIC', g.pic], ['Tháng đề xuất', g.month], ['Ngày đề xuất', g.date], ['Ngày cần (yêu cầu)', g.reqDate],
+      ['Tháng ghi nhận chi phí', g.recMonth], ['Hình thức thanh toán', g.payType], ['Loại chi phí', g.expType], ['Loại quản lý', g.mgmt],
+      ['Nhà cung cấp dự kiến', g.supplier], ['Số tiền dự kiến', curText(est)], ['Số tiền HOD duyệt', curText(tot)],
+      ['Quy đổi USD', g.usd ? g.usd.toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' USD' : ''], ['Ghi chú HOD', g.hodComment], ['File', info.name]].filter(f => f[1]),
+    lineHead: ['Dòng', 'Nội dung', 'SL', 'Đơn giá dự kiến', 'Ngày cần', 'Thanh toán', 'HOD duyệt'],
+    lines: g.lines.map(l => ({ cells: [String(l.row), l.desc, (l.qty + ' ' + l.unit).trim(), l.estPrice ? l.estPrice + ' ' + l.cur : '', l.reqDate, l.payType,
+      Math.round(l.approved).toLocaleString('vi-VN') + ' ' + l.cur] })),
     link: info.spreadsheetId ? sheetLink(info.spreadsheetId, info.gid, g.rows[0]) : ''
   };
 }

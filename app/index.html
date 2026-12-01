@@ -76,6 +76,9 @@ header{background:var(--navy);color:#fff;padding-top:env(safe-area-inset-top,0px
 .search{flex:1;min-width:200px;display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:11px;padding:0 12px;height:40px}
 .search input{border:0;outline:0;background:none;flex:1;font-size:15px}
 .sel{background:var(--card);border:1px solid var(--line);border-radius:11px;height:40px;padding:0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.chips span{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;background:var(--soft);border:1px solid var(--line);border-radius:7px;padding:2px 8px;white-space:nowrap}
+.chips span.pay{background:#eef4ff;border-color:#c9dbff;color:#174ea6}
 .chip{display:inline-flex;align-items:center;gap:6px;background:var(--sel);border:1px solid var(--selline);color:#174ea6;border-radius:99px;padding:3px 6px 3px 12px;font-size:13px;font-weight:600}
 .chip button{border:0;background:none;cursor:pointer;font-size:15px;line-height:1;color:#174ea6}
 
@@ -277,10 +280,11 @@ function renderList(){var L=list();document.querySelector('.tbl').innerHTML=tabl
 function status(x){if(VIEW==='pending')return '<span class="st w">Chờ Director</span>';var ok=/approved/i.test(x.status);return '<span class="st '+(ok?'ok':'no')+'">'+(ok?'Đã duyệt':'Từ chối')+'</span>';}
 function typeTag(x){return '<span class="type '+x.source+'">'+(SRCS[x.source]||{tag:x.source}).tag+(x.docType?' · '+esc(x.docType):'')+'</span>';}
 function content(x){
-  if(x.source==='expense')return '<div class="ttl">'+esc(x.desc||x.no)+'</div><div class="sub">'+esc(x.purpose||'')+(x.lineCount>1?' · '+x.lineCount+' dòng':'')+'</div>';
+  if(x.source==='expense')return '<div class="ttl">'+esc(x.desc||x.no)+'</div><div class="sub">'+esc(x.purpose||'')+(x.lineCount>1?' · '+x.lineCount+' dòng':'')+'</div>'+chips(x);
   if(x.source==='trip')return '<div class="ttl">'+esc(x.dest||'—')+' · '+esc(x.start)+' → '+esc(x.finish)+'</div><div class="sub">'+esc(x.purpose||'')+'</div>';
   return '<div class="ttl">'+esc((x.customers||[]).join(', ')||'N/A')+'</div><div class="sub">'+esc(x.purpose||'')+(x.lineCount?' · '+x.lineCount+' mặt hàng':'')+'</div>';
 }
+function chips(x){if(!x.chips||!x.chips.length)return '';return '<div class="chips">'+x.chips.map(function(c){return '<span'+(c[0]==='💳'?' class="pay"':'')+'>'+c[0]+' '+esc(c[1])+'</span>';}).join('')+'</div>';}
 function table(L){
   if(!L.length)return empty();
   var pend=VIEW==='pending',all=pend&&L.every(function(x){return SEL[keyOf(x)];});
@@ -291,7 +295,7 @@ function table(L){
     h+='<tr class="r'+c+'" onclick="toggleOpen(\''+k+'\',event)">'+(pend?'<td><input type="checkbox" class="cb" '+(SEL[k]?'checked':'')+' onclick="sel(\''+k+'\',this.checked,event)" aria-label="Chọn"></td>':'')
       +'<td>'+typeTag(x)+'</td><td class="no">'+esc(x.no||'')+'</td><td>'+content(x)+'</td>'
       +'<td><span class="av"><i style="background:'+col(x.pic)+'">'+esc(ini(x.pic))+'</i>'+esc(x.pic)+'</span></td>'
-      +'<td style="white-space:nowrap">'+esc(x.when)+'</td><td class="num">'+(amt(x)||'<span class="note">—</span>')+'</td><td>'+status(x)+'</td>'
+      +'<td style="white-space:nowrap">'+(x.whenLabel?'<span class="note">'+esc(x.whenLabel)+'</span><br>':'')+esc(x.when)+'</td><td class="num">'+(amt(x)||'<span class="note">—</span>')+'</td><td>'+status(x)+'</td>'
       +(pend?'<td><div class="ra"><button class="mini a" title="Duyệt" onclick="one(\''+k+'\',\'approve\',event)">✓</button><button class="mini x" title="Từ chối" onclick="one(\''+k+'\',\'reject\',event)">✕</button></div></td>':'')+'</tr>';
     if(OPEN[k])h+='<tr class="det"><td colspan="'+(pend?9:7)+'">'+detail(x)+'</td></tr>';
   });
@@ -299,7 +303,9 @@ function table(L){
 }
 function detail(x){
   var h='<div class="dgrid">'+(x.fields||[]).map(function(f){return '<div><b>'+esc(f[0])+'</b><span>'+esc(f[1])+'</span></div>';}).join('')+(x.comment?'<div><b>Ghi chú</b><span>'+esc(x.comment)+'</span></div>':'')+'</div>';
-  if(x.lines&&x.lines.length)h+='<table class="lines"><tr><th>Loại</th><th>Mặt hàng</th><th>SL</th><th style="text-align:right">Thành tiền</th></tr>'
+  if(x.lines&&x.lines.length&&x.lineHead)h+='<div class="scroll"><table class="lines"><tr>'+x.lineHead.map(function(t,i){return '<th'+(i===x.lineHead.length-1?' style="text-align:right"':'')+'>'+esc(t)+'</th>';}).join('')+'</tr>'
+    +x.lines.map(function(l){return '<tr>'+l.cells.map(function(c,i){return '<td'+(i===l.cells.length-1?' style="text-align:right;white-space:nowrap"':'')+'>'+esc(c)+'</td>';}).join('')+'</tr>';}).join('')+'</table></div>';
+  else if(x.lines&&x.lines.length)h+='<table class="lines"><tr><th>Loại</th><th>Mặt hàng</th><th>SL</th><th style="text-align:right">Thành tiền</th></tr>'
     +x.lines.map(function(l){return '<tr><td>'+esc(l.type)+'</td><td>'+esc(l.material)+'</td><td>'+esc(l.qty)+' '+esc(l.unit)+'</td><td style="text-align:right">'+esc(l.moneyText||vnd(l.money))+'</td></tr>';}).join('')+'</table>';
   return h+'<div style="margin-top:10px"><a class="lk" href="'+esc(x.link)+'" target="_blank" rel="noopener">Mở trong Google Sheet ↗</a></div>';
 }
@@ -309,7 +315,7 @@ function cards(L){
   return L.map(function(x){var k=keyOf(x);
     return '<div class="card'+(SEL[k]?' chk':'')+'">'+(pend?'<input type="checkbox" class="cb" style="margin-top:3px" '+(SEL[k]?'checked':'')+' onclick="sel(\''+k+'\',this.checked,event)">':'<span></span>')
       +'<div onclick="toggleOpen(\''+k+'\',event)"><div class="row1">'+typeTag(x)+status(x)+'</div><div style="margin-top:6px">'+content(x)+'</div>'
-      +'<div class="meta"><span class="av"><i style="background:'+col(x.pic)+';width:22px;height:22px;font-size:10px">'+esc(ini(x.pic))+'</i>'+esc(x.pic)+'</span><span>Số '+esc(x.no)+'</span><span>'+esc(x.when)+'</span>'+(amt(x)?'<span class="money">'+esc(amt(x))+'</span>':'')+'</div>'
+      +'<div class="meta"><span class="av"><i style="background:'+col(x.pic)+';width:22px;height:22px;font-size:10px">'+esc(ini(x.pic))+'</i>'+esc(x.pic)+'</span><span>Số '+esc(x.no)+'</span><span>'+(x.whenLabel?esc(x.whenLabel)+' ':'')+esc(x.when)+'</span>'+(amt(x)?'<span class="money">'+esc(amt(x))+'</span>':'')+'</div>'
       +(OPEN[k]?detail(x):'')+'</div></div>';}).join('');
 }
 function empty(){return '<div class="empty"><b>'+(VIEW==='pending'?'Không còn gì chờ duyệt 🎉':'Chưa có dữ liệu')+'</b>'+(PIC||Q||SRC!=='all'?'Thử bỏ bộ lọc để xem thêm.':'')+'</div>';}
