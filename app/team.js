@@ -306,10 +306,14 @@ function payTags(d) {
 
 // ---------- 📊 TỔNG QUAN theo NHÓM → THÀNH VIÊN ----------
 function ymNow(off) { var d = new Date(); d.setMonth(d.getMonth() + (off || 0)); return d.getFullYear() + ('0' + (d.getMonth() + 1)).slice(-2); }
+// Kỳ (năm tài chính) bắt đầu THÁNG 9: kỳ 68 = 09/2026–08/2027 (số kỳ = năm bắt đầu − 1958)
+function fyStart(off) { var d = new Date(), y = d.getMonth() >= 8 ? d.getFullYear() : d.getFullYear() - 1; return y + (off || 0); }
 function ovRange() {
-  var d = new Date(), y = d.getFullYear(), mo = d.getMonth() + 1, q0 = Math.floor((mo - 1) / 3) * 3 + 1, fyY = mo >= 3 ? y : y - 1;
+  var d = new Date(), y = d.getFullYear(), mo = d.getMonth() + 1, q0 = Math.floor((mo - 1) / 3) * 3 + 1, f = fyStart(0), p = fyStart(-1);
   return { m: [ymNow(0), ymNow(0), 'Tháng này'], pm: [ymNow(-1), ymNow(-1), 'Tháng trước'], q: [y + ('0' + q0).slice(-2), y + ('0' + (q0 + 2)).slice(-2), 'Quý này'],
-    fy: [fyY + '03', (fyY + 1) + '02', 'Năm tài chính (từ 03/' + fyY + ')'], all: ['000000', '999999', '13 tháng gần nhất'] }[OVP];
+    fy: [f + '09', (f + 1) + '08', 'Kỳ ' + (f - 1958) + ' (09/' + f + ' – 08/' + (f + 1) + ')'],
+    pfy: [p + '09', (p + 1) + '08', 'Kỳ ' + (p - 1958) + ' (09/' + p + ' – 08/' + (p + 1) + ')'],
+    all: ['000000', '999999', 'Từ đầu kỳ ' + (p - 1958) + ' tới nay'] }[OVP] || ['000000', '999999', ''];
 }
 function overviewRender() {
   var R = ovRange(), rows = actRows().filter(function (l) { return l.month >= R[0] && l.month <= R[1]; });
@@ -328,7 +332,7 @@ function overviewRender() {
   });
   var tot = { apr: 0 }; gOrder.forEach(function (g) { G[g].order.forEach(function (p) { tot.apr += G[g].m[p].apr; }); });
   var h = '<section class="team"><div class="thead"><h2>📊 Tổng quan chi phí theo nhóm</h2><span class="note">' + esc(R[2]) + ' · theo tháng ghi nhận chi phí (cột AM)' + (isDir() ? '' : ' · nhóm của bạn') + '</span><button class="btn" onclick="teamLoad()">↻ Làm mới</button></div>'
-    + '<div class="tb"><div class="seg">' + [['m', 'Tháng này'], ['pm', 'Tháng trước'], ['q', 'Quý này'], ['fy', 'Năm tài chính'], ['all', '13 tháng']].map(function (x) { return '<button class="' + (OVP === x[0] ? 'on' : '') + '" onclick="OVP=\'' + x[0] + '\';overviewRender()">' + x[1] + '</button>'; }).join('') + '</div></div>';
+    + '<div class="tb"><div class="seg">' + [['m', 'Tháng này'], ['pm', 'Tháng trước'], ['q', 'Quý này'], ['fy', 'Kỳ ' + (fyStart(0) - 1958)], ['pfy', 'Kỳ ' + (fyStart(-1) - 1958)], ['all', 'Tất cả']].map(function (x) { return '<button class="' + (OVP === x[0] ? 'on' : '') + '" onclick="OVP=\'' + x[0] + '\';overviewRender()">' + x[1] + '</button>'; }).join('') + '</div></div>';
   if (!gOrder.length) h += '<div class="empty"><b>Không có chi phí nào trong khoảng này</b></div>';
   gOrder.sort(function (a, b) { return gSum(G[b], 'apr') - gSum(G[a], 'apr'); }).forEach(function (g) {
     var grp = G[g], ps = grp.order.slice().sort(function (a, b) { return grp.m[b].apr - grp.m[a].apr; });

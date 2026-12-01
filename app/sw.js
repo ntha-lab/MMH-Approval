@@ -1,7 +1,7 @@
-// Lưu sẵn giao diện để app mở nhanh; dữ liệu duyệt luôn lấy mới từ API.
-const CACHE = 'mmh-approval-v28';
-const SHELL = ['./', './index.html', './config.js?v=25', './data.js?v=25', './team.js?v=25', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
-self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
+// Lưu sẵn giao diện để app mở nhanh / dùng khi mất mạng; luôn hỏi lại máy chủ bản mới (không dùng bản cũ trong bộ nhớ trình duyệt).
+const CACHE = 'mmh-approval-v29';
+const SHELL = ['./', './index.html', './config.js?v=29', './data.js?v=29', './team.js?v=29', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))));
   self.clients.claim();
@@ -9,7 +9,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return; // API: không cache
-  e.respondWith(fetch(e.request).then(r => { const cp = r.clone(); caches.open(CACHE).then(c => c.put(e.request, cp)); return r; })
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => { const cp = r.clone(); caches.open(CACHE).then(c => c.put(e.request, cp)); return r; })
     .catch(() => caches.match(e.request)));
 });
 // Bấm vào thông báo → mở (hoặc chuyển tới) app
