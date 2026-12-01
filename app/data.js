@@ -23,6 +23,19 @@ const CFG = {
     mailDomain: 'mani.inc',            // giống mmhMail_ của script Công tác (từ 20/11/2026)
     senderName: 'Mani Medical Hanoi - Business Trip System'
   },
+  expense: {
+    label: 'Chi phí',
+    prefix: 'expense-',               // mọi backend có key bắt đầu bằng expense- (vd expense-tuyen) đều được gom vào đây
+    defaultBackends: ['expense-tuyen'],
+    tab: 'Expense Approval',
+    first: 7,
+    last: 'AP',
+    col: { MONTH: 'B', DATE: 'C', PIC: 'D', TYPE: 'E', DOCNO: 'G', DESC: 'H', QTY: 'I', UNIT: 'J', EST: 'L', CUR: 'M', REQ_DATE: 'N',
+      EXP_TYPE: 'O', SUPPLIER: 'P', PAY_TYPE: 'Q', FOLDER: 'R', PROPOSE: 'AD', PIC_EMAIL: 'AE', HOD_EMAIL: 'AF', CC: 'AG',
+      HOD: 'AH', HOD_COMMENT: 'AI', APPROVED_AMT: 'AJ', DIR: 'AK', LOCK: 'AL', REQ_MONTH: 'AM' },
+    // CONFIG.PIC_MAPPING.parentFolderId của script chi phí (thư mục cha để tạo thư mục chứng từ khi Director duyệt)
+    folders: {"manithailand":{"name":"Dao","folder":"1ejJPVIO7kOCY7PKVqQrZSg0OX1NWhV6T"},"manithailand2":{"name":"Somchai","folder":"1jgZbFfAy5rrKUov7bzH2De5v5sx0Nnle"},"manithailand1":{"name":"Sui","folder":"1jgZbFfAy5rrKUov7bzH2De5v5sx0Nnle"},"tt.tuyen":{"name":"Tuyen","folder":"1kLMNVtvq2njjdn1urudi9jT4h5XaUL03"},"nt.ha":{"name":"Nguyen Ha","folder":"1kLMNVtvq2njjdn1urudi9jT4h5XaUL03"},"marketing.mmh":{"name":"Thuong","folder":"1uS3cDPtLLHF2m2O1X-D4tGyHVCUjo0Lt"},"marketing.mmh2":{"name":"Trang","folder":"1e2o3Oz89McHjnbVXehHOWSdKykAaCTI5"},"marketing.mmh1":{"name":"Linh","folder":"1hjRKLCJRqM3yXgWzUtYdGrb-XvY-AXSx"},"mmh.product":{"name":"Giang","folder":"18bzPPU4N_jDLFDRf1cNMN-4rgv_-IuVy"},"mmh.admin":{"name":"Hau","folder":"18bzPPU4N_jDLFDRf1cNMN-4rgv_-IuVy"},"mmh.danang":{"name":"Vinh","folder":"1-yucOYhfEx6C8NJKcHBvMabluz_GDPKF"},"mmh.hanoi":{"name":"Minh Viet","folder":"1-yucOYhfEx6C8NJKcHBvMabluz_GDPKF"},"mmh.saigon":{"name":"Phuong","folder":"1-yucOYhfEx6C8NJKcHBvMabluz_GDPKF"},"mmh.hanoi2":{"name":"Viet Ha","folder":"1q_GN-bqhraCrUaX_nvjERuz56tRNYaYL"},"mmh.saigon2":{"name":"Khang","folder":"1q_GN-bqhraCrUaX_nvjERuz56tRNYaYL"},"vtt.hoa":{"name":"Hoa","folder":"1-Gpq_xjlMPtxvlVzjvuEf-VS1C2f7Rg-"},"mmh.hanoi1":{"name":"Ngoc","folder":"1-Gpq_xjlMPtxvlVzjvuEf-VS1C2f7Rg-"},"ntt.hang":{"name":"Hang","folder":"1VWlOCHBek5GKHjuXmYusBrItOcpRqHao"},"mmh.order":{"name":"Dam Viet","folder":"1VWlOCHBek5GKHjuXmYusBrItOcpRqHao"},"mmh.backoffice":{"name":"Dam Ha","folder":"1VWlOCHBek5GKHjuXmYusBrItOcpRqHao"}}
+  },
   sample: {
     label: 'Hàng mẫu',
     backend: 'sample-request',
@@ -73,6 +86,11 @@ function cell(row, L) { const v = row[colIdx(L)]; return v === undefined || v ==
 function uniqEmails(list, exclude) {
   const seen = new Set((exclude || []).map(normEmail)), out = [];
   list.forEach(raw => String(raw || '').split(/[;,]/).forEach(p => { const e = normEmail(p); if (e.includes('@') && !seen.has(e)) { seen.add(e); out.push(e); } }));
+  return out;
+}
+function rawEmails(list, exclude) { // tách & bỏ trùng nhưng GIỮ NGUYÊN địa chỉ như trong Sheet (giống parseEmails của script chi phí)
+  const seen = new Set((exclude || []).map(normEmail)), out = [];
+  list.forEach(raw => String(raw || '').split(/[;,]/).forEach(p => { const e = p.trim(); const k = normEmail(e); if (e.includes('@') && !seen.has(k)) { seen.add(k); out.push(e); } }));
   return out;
 }
 function parseDMY(s) { const m = String(s).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? new Date(+m[3], m[2] - 1, +m[1]) : null; }
@@ -336,22 +354,183 @@ function sampleLog(action, to, cc, subject, result) {
     action === 'approve' ? 'Director Approve' : 'Director Reject', to.join(','), cc.join(','), subject, result] }).catch(() => {});
 }
 
+// ---------------- CHI PHÍ (PO / Travel Bill) ----------------
+// Giống getDirectorEligibleItems / handleDirectorApprove / handleDirectorReject của script "Expenses Approval" v6.
+function expenseCond() {
+  const c = CFG.expense.col;
+  return [{ col: c.HOD, values: ['approved'] }, { col: c.LOCK, values: ['true'] }, { col: c.DIR, values: [''] }];
+}
+function expenseFindReq(backend, sets) {
+  const s = CFG.expense;
+  return { action: 'find', backend, tab: s.tab, firstRow: s.first, lastCol: s.last, nonEmpty: [s.col.DOCNO], sets };
+}
+function expenseInboxReq(backend) {
+  const c = CFG.expense.col;
+  return expenseFindReq(backend, [{ name: 'pending', col: c.PROPOSE, values: ['proposed'], all: expenseCond() },
+    { name: 'recent', col: c.DIR, values: ['approved'], last: 40 }]);
+}
+function expenseGroups(backend, list) {
+  const c = CFG.expense.col, map = {}, order = [];
+  list.forEach(x => {
+    const r = x.v, doc = cell(r, c.DOCNO); if (!doc) return;
+    if (!map[doc]) { map[doc] = { backend, doc, rows: [], pic: cell(r, c.PIC), type: cell(r, c.TYPE), month: cell(r, c.MONTH), date: cell(r, c.DATE),
+      picEmail: cell(r, c.PIC_EMAIL), hodEmail: cell(r, c.HOD_EMAIL), cc: cell(r, c.CC), status: cell(r, c.DIR), folder: cell(r, c.FOLDER),
+      expType: cell(r, c.EXP_TYPE), payType: cell(r, c.PAY_TYPE), supplier: cell(r, c.SUPPLIER), reqDate: cell(r, c.REQ_DATE), lines: [] }; order.push(doc); }
+    const g = map[doc];
+    g.rows.push(x._row);
+    g.lines.push({ row: x._row, desc: cell(r, c.DESC), qty: cell(r, c.QTY), unit: cell(r, c.UNIT), est: money(cell(r, c.EST)),
+      approved: money(cell(r, c.APPROVED_AMT)) || money(cell(r, c.EST)), cur: (cell(r, c.CUR) || 'VND').toUpperCase(),
+      proposalMonth: cell(r, c.MONTH), reqMonth: cell(r, c.REQ_MONTH) });
+  });
+  return { order, map };
+}
+function curTotals(lines, field) { const t = {}; lines.forEach(l => { t[l.cur] = (t[l.cur] || 0) + (l[field] || 0); }); return t; }
+function curText(t) { return Object.keys(t).filter(k => t[k]).map(k => Math.round(t[k]).toLocaleString('vi-VN') + ' ' + (k === 'THB' ? 'BAHT' : k)).join(' + ') || '0'; }
+function expenseItem(g, info) {
+  const tot = curTotals(g.lines, 'approved');
+  return {
+    source: 'expense', id: g.backend + '|' + g.doc, no: g.doc, backend: g.backend, pic: g.pic, when: g.month, status: g.status,
+    docType: g.type, desc: g.lines.map(l => l.desc).filter(Boolean).join(' · '), lineCount: g.lines.length,
+    amount: tot.VND || 0, amountText: curText(tot), purpose: g.expType,
+    fields: [['Chứng từ', g.type + ' · ' + g.doc], ['File', info.name], ['Ngày đề xuất', g.date], ['Cần ngày', g.reqDate],
+      ['Loại chi phí', g.expType], ['Nhà cung cấp', g.supplier], ['Hình thức thanh toán', g.payType], ['Số tiền HOD duyệt', curText(tot)]].filter(f => f[1]),
+    lines: g.lines.map(l => ({ type: 'Dòng ' + l.row, material: l.desc, qty: l.qty, unit: l.unit, money: l.cur === 'VND' ? l.approved : 0,
+      moneyText: Math.round(l.approved).toLocaleString('vi-VN') + ' ' + l.cur })),
+    link: info.spreadsheetId ? sheetLink(info.spreadsheetId, info.gid, g.rows[0]) : ''
+  };
+}
+function expenseRead(backend, f, info) {
+  info = Object.assign({}, info, { gid: f.gid });
+  const P = expenseGroups(backend, f.sets.pending), R = expenseGroups(backend, f.sets.recent);
+  return { pending: P.order.map(d => expenseItem(P.map[d], info)), recent: R.order.slice(-10).reverse().map(d => expenseItem(R.map[d], info)) };
+}
+function expenseMoneyEN(n, cur) { return Math.round(n).toLocaleString('en-US') + ' ' + (cur === 'THB' ? 'BAHT' : cur); }
+function expenseMoneyFmt(n, cur) {
+  if (cur === 'VND') return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', minimumFractionDigits: 0 }).format(n);
+  if (cur === 'THB' || cur === 'BAHT') return new Intl.NumberFormat('th-TH', { style: 'currency', currency: 'THB' }).format(n);
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n);
+}
+function expenseTotalFmt(lines, field) { const t = curTotals(lines, field); const p = Object.keys(t).filter(k => t[k] > 0).map(k => expenseMoneyFmt(t[k], k)); return p.length ? p.join(' + ') : expenseMoneyFmt(0, 'USD'); }
+const EXP_TD = 'border:1px solid #d0d0d0; padding:6px;';
+const EXP_TH = 'border:1px solid #d0d0d0; padding:8px; background-color:#f0f0f0; text-align:center; font-family:Calibri, sans-serif; font-size:11pt; font-weight:700;';
+function expenseHead() { return '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta http-equiv="x-apple-disable-message-reformatting"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"></head><body style="margin:0; padding:0; background:#ffffff;">'; }
+function expenseApprovedHTML(g, link, director) {
+  const rows = g.lines.map(l => '<tr><td style="' + EXP_TD + ' text-align:center;">' + l.row + '</td><td style="' + EXP_TD + '">' + escH(l.desc || 'No description') + '</td><td style="' + EXP_TD + ' text-align:center;">'
+    + escH(l.proposalMonth) + '</td><td style="' + EXP_TD + ' text-align:center;">' + escH(l.reqMonth) + '</td><td style="' + EXP_TD + ' text-align:right;">' + expenseMoneyEN(l.est, l.cur)
+    + '</td><td style="' + EXP_TD + ' text-align:right;">' + expenseMoneyEN(l.approved, l.cur) + '</td></tr>').join('');
+  const folder = g.folderUrl ? '<li style="margin:4px 0;">Please update required documents for Accounting at: <a href="' + escH(g.folderUrl) + '" style="color:#1a73e8; text-decoration:underline; font-weight:600;" target="_blank">' + escH(g.doc) + '</a></li>'
+    : '<li style="margin:4px 0;">Please update required documents for Accounting</li>';
+  const tf = 'border:1px solid #d0d0d0; padding:10px; font-family:Calibri, sans-serif; font-size:11pt; color:#000000;';
+  return expenseHead() + '<div style="max-width:900px; margin:0 auto; padding:20px; font-family:Calibri, Arial, sans-serif; font-size:11pt; color:#000000; line-height:1.4;">'
+    + '<h2 style="margin:0 0 12px 0; font-size:14pt; font-weight:700; color:#000000;">DIRECTOR FINAL APPROVAL</h2>'
+    + '<p style="margin:0 0 8px 0;">Dear ' + escH(g.pic || 'Unknown PIC') + ',</p><p style="margin:0 0 12px 0;">Your expense request has been approved by the Director and is ready for processing.</p>'
+    + '<div style="margin:12px 0 16px 0;"><span style="font-weight:700;">Document:&nbsp;</span><span>' + escH(g.type) + ' - ' + escH(g.doc) + '</span><br><span style="font-weight:700;">Approved by Director:&nbsp;</span><span>' + escH(director) + '</span></div>'
+    + '<table role="table" cellspacing="0" cellpadding="0" style="width:100%; border-collapse:collapse; margin:12px 0;"><thead><tr>'
+    + ['Row', 'Description', 'Proposal Month', 'Expensed Record Month', 'Estimate Amount', 'Approved Amount'].map(h => '<th style="' + EXP_TH + '">' + h + '</th>').join('')
+    + '</tr></thead><tbody>' + rows + '</tbody><tfoot><tr style="background-color: #f5f5f5; font-weight: bold;"><td colspan="4" style="text-align:right; ' + tf + '">Total:</td>'
+    + '<td style="text-align:right; ' + tf + '">' + expenseTotalFmt(g.lines, 'est') + '</td><td style="text-align:right; ' + tf + '">' + expenseTotalFmt(g.lines, 'approved') + '</td></tr></tfoot></table>'
+    + '<div style="margin:16px 0 0 0;"><div style="font-weight:700; margin:0 0 6px 0;">Next steps</div><ul style="margin:0; padding-left:18px;">' + folder
+    + '<li style="margin:4px 0;">Accounting will verify and process payment</li><li style="margin:4px 0;">Track status in the expense sheet</li></ul></div>'
+    + '<p style="margin:16px 0 0 0;"><a href="' + escH(link || '#') + '" style="color:#000000; text-decoration:underline;">Open Expense Sheet</a></p></div></body></html>';
+}
+function expenseRejectedHTML(g, link, comment) {
+  const rows = g.lines.map((l, i) => '<tr><td style="' + EXP_TD + ' text-align:center;">' + l.row + '</td><td style="' + EXP_TD + ' text-align:center;">' + (i + 1) + '</td><td style="' + EXP_TD + '">' + escH(l.desc || 'No description')
+    + '</td><td style="' + EXP_TD + ' text-align:center;">' + escH(l.qty) + '</td><td style="' + EXP_TD + ' text-align:center;">' + escH(l.unit) + '</td><td style="' + EXP_TD + ' text-align:right;">' + expenseMoneyFmt(l.approved, l.cur)
+    + '</td><td style="' + EXP_TD + ' text-align:left;">' + escH(comment) + '</td></tr>').join('');
+  const th = 'border:1px solid #d0d0d0; padding:8px; font-weight:700;';
+  return expenseHead() + '<div style="max-width:1000px; margin:0 auto; padding:20px; font-family:Calibri, Arial, sans-serif; font-size:11pt; color:#000000; line-height:1.4;">'
+    + '<h2 style="margin:0 0 12px 0; font-size:14pt; font-weight:700; color:#000000;">EXPENSE REQUEST REJECTED BY DIRECTOR</h2>'
+    + '<p style="margin:0 0 8px 0;">Dear ' + escH(g.pic || 'Unknown PIC') + ',</p><p style="margin:0 0 12px 0;">Your expense request has <span style="font-weight:700;">not</span> been approved by the Director. Please review the comments below and update your submission if necessary.</p>'
+    + '<div style="margin:12px 0;"><div style="font-weight:700;">Document:</div><div>' + escH(g.type) + ' - ' + escH(g.doc) + '</div></div>'
+    + '<table style="width:100%; border-collapse:collapse; margin:16px 0; font-size:10pt;"><thead><tr style="background:#f5f5f5;">'
+    + '<th style="' + th + ' text-align:center;">Row</th><th style="' + th + ' text-align:center;">No</th><th style="' + th + '">Description</th><th style="' + th + ' text-align:center;">Qty</th><th style="' + th + ' text-align:center;">Unit</th><th style="' + th + ' text-align:right;">Approved Amount</th><th style="' + th + '">Director Comment</th>'
+    + '</tr></thead><tbody>' + rows + '</tbody><tfoot><tr style="background:#f5f5f5;"><td colspan="5" style="border:1px solid #d0d0d0; padding:8px; text-align:right; font-weight:700;">Total Rejected:</td><td style="border:1px solid #d0d0d0; padding:8px; text-align:right; font-weight:700;">'
+    + expenseTotalFmt(g.lines, 'approved') + '</td><td style="border:1px solid #d0d0d0;"></td></tr></tfoot></table>'
+    + '<div style="margin:16px 0 0 0; border-left:3px solid #d32f2f; padding-left:12px;"><div style="font-weight:700; margin:0 0 6px 0;">Next steps</div><ul style="margin:0; padding-left:18px;"><li style="margin:4px 0;">Review the Director\'s comments carefully</li><li style="margin:4px 0;">Make necessary corrections to your expense request</li><li style="margin:4px 0;">Re-submit through your HOD for approval</li></ul></div>'
+    + '<p style="margin:16px 0 0 0;"><a href="' + escH(link || '#') + '" style="color:#000000; text-decoration:underline;">Open Expense Management Sheet</a></p>'
+    + '<div style="margin-top:20px; font-size:10pt;"><div><span style="font-weight:700;">Generated:</span> ' + new Date().toLocaleString() + '</div><div>This is an automated notification from the Expense Approval System.</div></div></div></body></html>';
+}
+async function expenseDecide(id, action, comment) {
+  const s = CFG.expense, c = s.col, i = id.indexOf('|'), backend = id.slice(0, i), doc = id.slice(i + 1);
+  const info = (BACKENDS.find(b => b.key === backend) || { name: backend });
+  const f = await gw('find', expenseFindReq(backend, [{ name: 'doc', col: c.DOCNO, values: [doc], all: [{ col: c.PROPOSE, values: ['proposed'] }].concat(expenseCond()) }]));
+  const G = expenseGroups(backend, f.sets.doc), g = G.map[doc];
+  if (!g) return { message: doc + ': không còn khoản nào chờ Director duyệt (đã xử lý trước đó).' };
+  const T = q(f.title), link = info.spreadsheetId ? sheetLink(info.spreadsheetId, f.gid) : '', notes = [];
+  // 1) GHI SHEET TRƯỚC
+  if (action === 'approve') {
+    await writeTo(backend, g.rows.map(r => ({ range: T + '!' + c.DIR + r, value: 'Approved' })));
+    // 2) Tạo thư mục chứng từ (processDirectorApprovedFolders): thư mục cha theo PIC, tên = Document No
+    if (!g.folder) {
+      try {
+        const m = s.folders[String(g.picEmail).split('@')[0].toLowerCase().trim()];
+        if (!m || !m.folder) throw new Error('chưa cấu hình thư mục cha cho PIC ' + g.picEmail);
+        const fo = await gw('folder', { parentId: m.folder, name: doc });
+        g.folderUrl = fo.url;
+        await writeTo(backend, g.rows.map(r => ({ range: T + '!' + c.FOLDER + r, value: '=HYPERLINK("' + fo.url + '", "📁 ' + doc.replace(/"/g, '') + '")' })));
+        notes.push('đã tạo thư mục chứng từ');
+      } catch (e) { notes.push('⚠ chưa tạo được thư mục: ' + e.message); }
+    }
+  } else {
+    const w = [];
+    g.rows.forEach(r => { w.push({ range: T + '!' + c.DIR + r, value: comment }, { range: T + '!' + c.HOD + r, value: '' },
+      { range: T + '!' + c.LOCK + r, value: false }, { range: T + '!' + c.PROPOSE + r, value: '' }); });
+    await writeTo(backend, w);
+  }
+  // 3) GỬI EMAIL SAU — To: PIC + HOD; CC (chỉ khi duyệt): cột AG
+  try {
+    const to = rawEmails([g.picEmail, g.hodEmail]);
+    const cc = action === 'approve' ? rawEmails([g.cc], to) : [];
+    const subject = (action === 'approve' ? '[Director Approved]' : '[Director Rejected]') + ' - ' + g.type + ' - ' + doc;
+    const sent = await sendMail(to, cc, subject, action === 'approve' ? expenseApprovedHTML(g, link, Auth.email) : expenseRejectedHTML(g, link, comment),
+      { senderName: '', replyTo: '' });
+    notes.push('đã gửi email cho ' + sent.to.join(', '));
+  } catch (e) { notes.push('⚠ kết quả đã ghi nhưng email lỗi: ' + e.message); }
+  return { message: (action === 'approve' ? '✅ Đã duyệt ' : '❌ Đã từ chối ') + g.type + ' ' + doc + ' (' + g.rows.length + ' dòng). ' + notes.join('; ') };
+}
+async function writeTo(backend, cells) { return gw('write', { backend, cells }); }
+
 // ---------------- API cho giao diện ----------------
 CFG.trip && (BACKEND_OF[CFG.trip.id] = CFG.trip.backend);
 CFG.sample && (BACKEND_OF[CFG.sample.id] = CFG.sample.backend);
-const DECIDERS = { trip: tripDecide, sample: sampleDecide };
+const DECIDERS = { trip: tripDecide, sample: sampleDecide, expense: expenseDecide };
 
+let BACKENDS = [];
+function expenseKeys() {
+  let k = []; try { k = JSON.parse(localStorage.getItem('mmh_exp_keys') || '[]'); } catch (e) {}
+  return k.length ? k : CFG.expense.defaultBackends;
+}
 async function getInbox() {
-  const out = { user: Auth.email, canApprove: true, sources: [{ key: 'sample', label: CFG.sample.label }, { key: 'trip', label: CFG.trip.label }],
+  const out = { user: Auth.email, canApprove: true,
+    sources: [{ key: 'sample', label: CFG.sample.label }, { key: 'trip', label: CFG.trip.label }, { key: 'expense', label: CFG.expense.label }],
     pending: [], recent: [], errors: [] };
-  const res = await gw('batch', { requests: [sampleInboxReq(), tripFindReq()] });
-  [['sample', sampleRead], ['trip', tripRead]].forEach(([key, fn], i) => {
-    const src = out.sources.find(x => x.key === key);
-    try {
-      if (!res[i].ok) throw new Error(res[i].error);
-      const r = fn(res[i].data); out.pending.push(...r.pending); out.recent.push(...r.recent); if (r.info) src.info = r.info;
-    } catch (e) { out.errors.push(CFG[key].label + ': ' + e.message); }
-  });
+  let keys = expenseKeys();
+  const run = async (expKeys, withBase) => {
+    const reqs = withBase ? [{ action: 'backends' }, sampleInboxReq(), tripFindReq()] : [];
+    const res = await gw('batch', { requests: reqs.concat(expKeys.map(expenseInboxReq)) });
+    let i = 0;
+    if (withBase) {
+      if (res[0].ok) BACKENDS = res[0].data;
+      i = 1;
+      [['sample', sampleRead], ['trip', tripRead]].forEach(([key, fn]) => {
+        const r0 = res[i++], src = out.sources.find(x => x.key === key);
+        try { if (!r0.ok) throw new Error(r0.error); const r = fn(r0.data); out.pending.push(...r.pending); out.recent.push(...r.recent); if (r.info) src.info = r.info; }
+        catch (e) { out.errors.push(CFG[key].label + ': ' + e.message); }
+      });
+    }
+    expKeys.forEach(k => {
+      const r0 = res[i++], info = BACKENDS.find(b => b.key === k) || { key: k, name: k };
+      try { if (!r0.ok) throw new Error(r0.error); const r = expenseRead(k, r0.data, info); out.pending.push(...r.pending); out.recent.push(...r.recent); }
+      catch (e) { out.errors.push('Chi phí (' + info.name + '): ' + e.message); }
+    });
+  };
+  await run(keys, true);
+  const all = BACKENDS.filter(b => b.key.indexOf(CFG.expense.prefix) === 0 && b.hasSheet).map(b => b.key);
+  if (all.length) {
+    const fresh = all.filter(k => keys.indexOf(k) < 0);
+    if (fresh.length) await run(fresh, false);          // backend chi phí mới đăng ký → đọc luôn
+    try { localStorage.setItem('mmh_exp_keys', JSON.stringify(all)); } catch (e) {}
+  }
   try { localStorage.setItem('mmh_inbox', JSON.stringify(Object.assign({ at: Date.now() }, out))); } catch (e) {}
   return out;
 }
