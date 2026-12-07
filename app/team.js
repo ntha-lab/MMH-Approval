@@ -15,12 +15,16 @@ function navHtml() {
     : [['hod', '🧑‍💼 Chờ tôi duyệt', nDocs || ''], ['actual', '🧾 Thực tế', nAct() || ''], ['overview', '📊 Tổng quan', ''], ['mine', '📄 PO của tôi', ''], ['po', '＋ Đề xuất PO', '']];
   var bn = typeof budgetNav === 'function' ? budgetNav() : [], at = items.map(function (i) { return i[0]; }).indexOf('overview') + 1;
   items = items.slice(0, at).concat(bn, items.slice(at));
+  if (isDir()) items.push(['rules', '📏 Định mức chi phí', '']);
+  var GRP = { inbox: 'Phê duyệt', hod: 'Phê duyệt', actual: 'Phê duyệt', overview: 'Báo cáo', budget: 'Báo cáo', pl: 'Báo cáo', mine: 'Của tôi', po: 'Của tôi', users: 'Quản trị', rules: 'Quản trị' }, last = '';
   return '<div class="wrap nav">' + items.map(function (i) {
-    return '<button class="' + (PAGE === i[0] || (i[0] === 'inbox' && PAGE === 'rules') ? 'on' : '') + '" onclick="go(\'' + i[0] + '\')">' + i[1].replace(/^[^A-Za-zÀ-ỹĐđ]+/, '') + (i[2] !== '' ? '<b>' + i[2] + '</b>' : '') + '</button>';
+    var g = GRP[i[0]] || '', hd = g && g !== last ? '<div class="ng">' + g + '</div>' : ''; last = g || last;
+    return hd + '<button class="' + (PAGE === i[0] ? 'on' : '') + '" onclick="go(\'' + i[0] + '\')">' + '<span>' + i[1].replace(/^[^A-Za-zÀ-ỹĐđ]+/, '') + '</span>' + (i[2] !== '' ? '<b>' + i[2] + '</b>' : '') + '</button>';
   }).join('') + '<span class="me">' + esc(ME.name || ME.pic || '') + ' · ' + (isDir() ? 'Director' : 'HOD') + '</span></div>';
 }
-function paintNav() { var n = document.getElementById('nav'); if (n) n.innerHTML = navHtml(); }
+function paintNav() { var n = document.getElementById('nav'); if (n) n.innerHTML = navHtml(); var on = n && n.querySelector('button.on span'), t = document.getElementById('ptitle'); if (t) t.textContent = on ? on.textContent : ''; }
 function go(p) {
+  if (typeof sideOpen === 'function') sideOpen(false);
   if (p === 'inbox') { PAGE = 'inbox'; paintNav(); load(); return; }
   if (p === 'rules') { rulesView(); return; }
   PAGE = p; paintNav(); document.getElementById('bulk').hidden = true;
