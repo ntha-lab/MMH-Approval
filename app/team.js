@@ -16,7 +16,7 @@ function navHtml() {
   var bn = typeof budgetNav === 'function' ? budgetNav() : [], at = items.map(function (i) { return i[0]; }).indexOf('overview') + 1;
   items = items.slice(0, at).concat(bn, items.slice(at));
   return '<div class="wrap nav">' + items.map(function (i) {
-    return '<button class="' + (PAGE === i[0] || (i[0] === 'inbox' && PAGE === 'rules') ? 'on' : '') + '" onclick="go(\'' + i[0] + '\')">' + i[1] + (i[2] !== '' ? '<b>' + i[2] + '</b>' : '') + '</button>';
+    return '<button class="' + (PAGE === i[0] || (i[0] === 'inbox' && PAGE === 'rules') ? 'on' : '') + '" onclick="go(\'' + i[0] + '\')">' + i[1].replace(/^[^A-Za-zÀ-ỹĐđ]+/, '') + (i[2] !== '' ? '<b>' + i[2] + '</b>' : '') + '</button>';
   }).join('') + '<span class="me">' + esc(ME.name || ME.pic || '') + ' · ' + (isDir() ? 'Director' : 'HOD') + '</span></div>';
 }
 function paintNav() { var n = document.getElementById('nav'); if (n) n.innerHTML = navHtml(); }
@@ -51,7 +51,7 @@ function teamRender() { if (PAGE === 'hod') hodRender(); else if (PAGE === 'mine
 // ---------- HOD duyệt ----------
 function hodRender() {
   var docs = docsOf(TEAM.hod), mineDocs = docs.filter(function (d) { return d.canHod; }), other = docs.filter(function (d) { return !d.canHod; });
-  var h = '<section class="team"><div class="thead"><h2>🧑‍💼 ' + (isDir() ? 'Đề xuất chi phí đang chờ HOD' : 'Chi phí chờ tôi duyệt (HOD)') + '</h2>'
+  var h = '<section class="team"><div class="thead"><h2>' + (isDir() ? 'Đề xuất chi phí đang chờ HOD' : 'Chi phí chờ tôi duyệt (HOD)') + '</h2>'
     + '<span class="note">' + mineDocs.length + ' chứng từ chờ bạn' + (isDir() ? ' · ' + other.length + ' chờ HOD khác' : '') + '</span>'
     + '<button class="btn" onclick="teamLoad()">↻ Làm mới</button></div>'
     + '<p class="help">Duyệt ở đây = bấm "Submit HOD Decisions" trên Sheet: ghi HOD Approval (AH), ghi chú (AI), số tiền duyệt (AJ) rồi gửi email cho Director (CC PIC). '
@@ -111,7 +111,7 @@ function hodAct(key, action, btn) {
 // ---------- PO của tôi ----------
 function mineRender() {
   var docs = docsOf(TEAM.mine).reverse();
-  var h = '<section class="team"><div class="thead"><h2>📄 PO / Travel Bill của tôi</h2><span class="note">' + docs.length + ' chứng từ trong 4 tháng gần đây</span>'
+  var h = '<section class="team"><div class="thead"><h2>PO / Travel Bill của tôi</h2><span class="note">' + docs.length + ' chứng từ trong 4 tháng gần đây</span>'
     + '<button class="btn" onclick="teamLoad()">↻ Làm mới</button><button class="btn pr" onclick="go(\'po\')">＋ Đề xuất PO</button></div>';
   if (!docs.length) h += '<div class="empty"><b>Chưa có đề xuất nào</b>Bấm “＋ Đề xuất PO” để tạo mới.</div>';
   else h += '<div class="tbx"><table class="grid"><thead><tr><th>Chứng từ</th><th>Nội dung</th><th class="num">Số tiền</th><th>Tiến trình</th></tr></thead><tbody>'
@@ -144,7 +144,7 @@ function poRender() {
   var who = I.role === 'director' ? 'Bạn là Director: đề xuất sẽ <b>tự duyệt cả HOD & Director</b>, tạo thư mục chứng từ và gửi email "Director Expense Plan" cho kế toán.'
     : I.role === 'hod' ? 'Bạn kiêm HOD: đề xuất sẽ <b>tự duyệt cấp HOD</b> và gửi email cho Director để duyệt cuối.' : 'Đề xuất sẽ gửi email cho HOD của bạn để duyệt.';
   var tot = PO.lines.reduce(function (s, l) { return s + money(l.qty) * money(l.price); }, 0);
-  var h = '<section class="team"><div class="thead"><h2>＋ Đề xuất PO / Travel Bill</h2><span class="note">File: ' + esc(String(I.file || I.backend).replace(/^\d+\.\s*/, '')) + ' · PIC: <b>' + esc(I.pic) + '</b></span></div>'
+  var h = '<section class="team"><div class="thead"><h2>Đề xuất PO / Travel Bill</h2><span class="note">File: ' + esc(String(I.file || I.backend).replace(/^\d+\.\s*/, '')) + ' · PIC: <b>' + esc(I.pic) + '</b></span></div>'
     + '<p class="help">' + who + ' App ghi dòng mới vào tab Expense Approval (chỉ các cột nhập tay, công thức giữ nguyên) rồi bấm "Confirm Proposal" giống hệt trên Sheet.</p>'
     + '<div class="form"><label>Loại chứng từ<select onchange="PO.docType=this.value;PO.no=PO.info.nextNo[this.value];poRender()">' + opt(I.docTypes, PO.docType) + '</select></label>'
     + '<label>No.<input inputmode="numeric" value="' + esc(PO.no) + '" oninput="PO.no=this.value;poPaintNo()"></label>'
@@ -205,7 +205,7 @@ function usersView() {
   usersList().then(function (u) { USERS = u; usersRender(); }).catch(function (e) { document.getElementById('main').innerHTML = '<div class="empty"><b>Không đọc được tab “Nguoi dung”</b>' + esc(e.message || e) + '</div>'; });
 }
 function usersRender() {
-  var h = '<section class="team"><div class="thead"><h2>👥 Người dùng app</h2>' + (RSHEET || rulesSheetLink() ? '<a class="lk" target="_blank" rel="noopener" href="' + esc(rulesSheetLink()) + '">Mở Sheet ↗</a>' : '') + '</div>'
+  var h = '<section class="team"><div class="thead"><h2>Người dùng app</h2>' + (RSHEET || rulesSheetLink() ? '<a class="lk" target="_blank" rel="noopener" href="' + esc(rulesSheetLink()) + '">Mở Sheet ↗</a>' : '') + '</div>'
     + '<p class="help">Mỗi người dùng <b>mã truy cập cá nhân</b>: HOD chỉ thấy và duyệt chi phí của nhóm mình, đề xuất PO của chính mình. Mã chỉ hiện <b>một lần</b> khi cấp — '
     + 'Sheet chỉ lưu dạng mã hoá. Mất mã / nghi lộ: bấm “Cấp mã mới” (mã cũ hết hiệu lực ngay). Thêm người: điền dòng mới ở tab “Nguoi dung” của Sheet định mức.</p>'
     + '<div class="tbx"><table class="grid"><thead><tr><th>Email</th><th>Tên PIC</th><th>Vai trò</th><th>File chi phí</th><th>Mã cá nhân</th><th></th></tr></thead><tbody>'
@@ -273,7 +273,7 @@ function actualRender() {
   var pics = {}; docs.forEach(function (d) { pics[d.pic] = 1; });
   var L = (ACTF === 'all' ? docs : cnt(ACTF)).filter(function (d) { return !ACTPIC || d.pic === ACTPIC; });
   L.sort(ACTF === 'late' ? function (a, b) { return b.late - a.late; } : function (a, b) { return Math.abs(b.diff) - Math.abs(a.diff); });
-  var h = '<section class="team"><div class="thead"><h2>🧾 Thực tế so với phê duyệt</h2><span class="note">' + docs.length + ' chứng từ Director đã duyệt trong 13 tháng' + (isDir() ? '' : ' · nhóm của bạn') + '</span><button class="btn" onclick="teamLoad()">↻ Làm mới</button></div>'
+  var h = '<section class="team"><div class="thead"><h2>Thực tế so với phê duyệt</h2><span class="note">' + docs.length + ' chứng từ Director đã duyệt trong 13 tháng' + (isDir() ? '' : ' · nhóm của bạn') + '</span><button class="btn" onclick="teamLoad()">↻ Làm mới</button></div>'
     + '<p class="help">So <b>số tiền duyệt</b> (Amount Approval – cột AJ) với <b>số thực tế</b> (Actual Amount – cột V, phần AFTER PURCHASE) của từng chứng từ. '
     + '<b>Tiêu ít hơn</b> cũng cần xem lại (ước tính dư, tách khoản, hoặc chưa nhập đủ). <b>Quá ngày cần</b>: đã qua ngày cần (cột N) mà dòng chưa có số thực tế.</p>'
     + '<div class="kpis k4">' + card('over', '⛔', 'Thực tế VƯỢT duyệt', over, over.length ? 'vượt tổng ' + short(sum(over, function (d) { return d.diff; })) + ' ₫' : 'không có', 'var(--bad)')
@@ -341,7 +341,7 @@ function overviewRender() {
     } else if (l.stage === 'pend' || l.stage === 'hod') { P.wait += l.est; P.nwait[l.docNo] = 1; }
   });
   var tot = { apr: 0 }; gOrder.forEach(function (g) { G[g].order.forEach(function (p) { tot.apr += G[g].m[p].apr; }); });
-  var h = '<section class="team"><div class="thead"><h2>📊 Tổng quan chi phí theo nhóm</h2><span class="note">' + esc(R[2]) + ' · theo tháng ghi nhận chi phí (cột AM)' + (isDir() ? '' : ' · nhóm của bạn') + '</span><button class="btn" onclick="teamLoad()">↻ Làm mới</button></div>'
+  var h = '<section class="team"><div class="thead"><h2>Tổng quan chi phí theo nhóm</h2><span class="note">' + esc(R[2]) + ' · theo tháng ghi nhận chi phí (cột AM)' + (isDir() ? '' : ' · nhóm của bạn') + '</span><button class="btn" onclick="teamLoad()">↻ Làm mới</button></div>'
     + '<div class="tb"><div class="seg">' + [['m', 'Tháng này'], ['pm', 'Tháng trước'], ['q', 'Quý này'], ['fy', 'Kỳ ' + (fyStart(0) - 1958)], ['pfy', 'Kỳ ' + (fyStart(-1) - 1958)], ['all', 'Tất cả']].map(function (x) { return '<button class="' + (OVP === x[0] ? 'on' : '') + '" onclick="OVP=\'' + x[0] + '\';OVOPEN={};overviewRender()">' + x[1] + '</button>'; }).join('') + '</div>'
     + ovSel('one', 'Tháng', OVP === 'custom' && OVFROM === OVTO ? OVFROM : '') + ovSel('from', 'Từ', OVP === 'custom' ? OVFROM : '') + ovSel('to', 'Đến', OVP === 'custom' ? OVTO : '') + '</div>';
   if (!gOrder.length) h += '<div class="empty"><b>Không có chi phí nào trong khoảng này</b></div>';

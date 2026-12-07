@@ -15,7 +15,9 @@ function chTx(c) { return ['#35506B', '#5B87B8', '#7FA3CB', '#2C4A5E', '#4E9A78'
     + '.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px}@media(max-width:980px){.two{grid-template-columns:minmax(0,1fr)}}'
     // cột dọc
     + '.chc{display:flex;gap:4px;align-items:stretch}.cc{flex:1;display:flex;flex-direction:column;min-width:0;border-radius:6px 6px 0 0}'
-    + '.cc.hi{background:#EAF1F8}.cc.click{cursor:pointer}.cc.click:hover .cbx{background:#F3F5F8}'
+    + '.cc.hi{background:#EAF1F8}.cc.lo{background:#F6F9FC}.cc .cgp{height:38px;position:relative;margin:2px 3px 0}.cc .cgp:before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:#C8DCEF}.cc .cgp i{position:absolute;left:22%;right:22%;border-radius:2px}.cc .cgv{text-align:center;font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;padding:0 0 4px;white-space:nowrap}'
+    + '@media(max-width:760px){.cc .cgv{font-size:8.5px;letter-spacing:-.03em}}'
+    + '.cc.click{cursor:pointer}.cc.click:hover .cbx{background:#F3F5F8}'
     + '.cc .cbx{height:var(--h,170px);display:flex;align-items:flex-end;justify-content:center;gap:2px;padding:16px 3px 0;border-bottom:1px solid #DDE3EA}'
     + '.cc .cbx i{position:relative;flex:1;max-width:26px;border-radius:3px 3px 0 0;display:flex;flex-direction:column-reverse}'
     + '.cc .cbx i u{display:block;text-decoration:none}.cc .cbx i u:last-child{border-radius:3px 3px 0 0}'
@@ -41,12 +43,12 @@ function chTx(c) { return ['#35506B', '#5B87B8', '#7FA3CB', '#2C4A5E', '#4E9A78'
     + '.dvf{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);padding-top:6px}'
     + '@media(max-width:600px){.hr{grid-template-columns:minmax(0,1fr) auto}.hr .t{grid-column:1/-1;grid-row:2}'
     + '.dvh,.dvr{grid-template-columns:minmax(0,1fr) 70px 48px}.dvh span:nth-child(2){display:none}.dvr .t{grid-column:1/-1;grid-row:2}}'
-    // thẻ Kỳ / Luỹ kế
+    // thẻ Kỳ / Lũy kế
     + '.kc{background:#F3F5F8;border-radius:12px;overflow:hidden}.kc .kh{display:flex;gap:10px;align-items:center;background:#EAF1F8;color:#22384F;padding:8px 16px;font-weight:700;font-size:13.5px}'
     + '.kc.cum .kh{background:#35506B;color:#fff}.kc .kh span{font-size:10.5px;letter-spacing:.06em;background:#fff;color:#35506B;border-radius:4px;padding:1px 7px}'
     + '.kc .kb{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr);gap:14px;padding:12px 16px 8px}'
     + '.kc .kb>div+div{border-left:1px solid #DDE3EA;padding-left:14px}.kc .kb small{display:block;font-size:11px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.03em}'
-    + '.kc .big{font-size:30px;font-weight:800;color:#22384F;line-height:1.1;white-space:nowrap}.kc .mid{font-size:21px;font-weight:800;line-height:1.15;white-space:nowrap}'
+    + '.kc .big{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;color:#22384F;line-height:1.1;white-space:nowrap}.kc .mid{font-size:21px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15;white-space:nowrap}'
     + '.kc .of{font-size:12.5px;color:var(--mute)}.kc .pb{margin:2px 16px 0;height:9px;background:#DDE3EA;border-radius:99px;position:relative;display:flex;overflow:visible}'
     + '.kc .pb i{display:block;height:100%}.kc .pb i:first-child{border-radius:99px 0 0 99px}.kc .pb b{position:absolute;top:-5px;bottom:-5px;width:2px;background:#22384F}'
     + '.kc .pb b:after{content:"Budget";position:absolute;bottom:100%;right:0;font-size:10.5px;font-weight:700;color:#22384F;white-space:nowrap}'
@@ -74,6 +76,7 @@ function chCols(cats, series, o) {
     else series.forEach(function (s) { max = Math.max(max, s.vals[i] || 0); });
   });
   max = max || 1;
+  var G = o.gap, gmax = 0; if (G) G.vals.forEach(function (v) { gmax = Math.max(gmax, Math.abs(v || 0)); }); gmax = gmax || 1;
   return '<div class="chc" style="--h:' + (o.h || 170) + 'px">' + cats.map(function (c, i) {
     var bars;
     if (o.stack) {
@@ -83,7 +86,10 @@ function chCols(cats, series, o) {
     } else bars = series.map(function (s) {
       var v = Math.max(0, s.vals[i] || 0), col = (s.colors && s.colors[i]) || s.color;
       return '<i style="height:' + (v / max * 100).toFixed(1) + '%;background:' + col + '" title="' + esc(s.name + ' · ' + c.label + ': ' + fmt(s.vals[i] || 0)) + '">' + (s.label && v ? '<em>' + fmt(v) + '</em>' : '') + '</i>'; }).join('');
-    return '<div class="cc' + (c.hi ? ' hi' : '') + (c.click ? ' click' : '') + '"' + (c.click ? ' onclick="' + c.click + '"' : '') + (c.tip ? ' title="' + esc(c.tip) + '"' : '') + '><div class="cbx">' + bars + '</div><div class="cl">' + esc(c.label) + '</div></div>';
+    var gs = '';
+    if (G) { var gv = G.vals[i] || 0, gg = G.good(gv), gh = Math.abs(gv) / gmax * 50, gcol = gv ? (gg ? CH_GOOD : CH_BAD) : 'var(--mute)';
+      gs = '<div class="cgp">' + (gv ? '<i style="' + (gv > 0 ? 'bottom:50%' : 'top:50%') + ';height:' + gh.toFixed(1) + '%;background:' + (gg ? CH_GOODL : CH_BADL) + '"></i>' : '') + '</div><div class="cgv" style="color:' + gcol + '">' + (gv > 0 ? '+' : gv < 0 ? '−' : '') + (G.fmt || fmt)(Math.abs(gv)) + '</div>'; }
+    return '<div class="cc' + (c.hi ? ' hi' : '') + (c.cls ? ' ' + c.cls : '') + (c.click ? ' click' : '') + '"' + (c.click ? ' onclick="' + c.click + '"' : '') + (c.tip ? ' title="' + esc(c.tip) + '"' : '') + '><div class="cbx">' + bars + '</div><div class="cl">' + esc(c.label) + '</div>' + gs + '</div>';
   }).join('') + '</div>';
 }
 
@@ -107,14 +113,14 @@ function chDiv(rows, o) {
   if (!max) rows.forEach(function (r) { max = Math.max(max, Math.abs(r.v || 0)); }); max = max || 1;
   return '<div class="dvh"><span>' + esc(o.head || 'Nhóm') + '</span><span>◀ ' + esc(o.left || 'dưới') + ' · ' + esc(o.right || 'trên') + ' ▶</span><span>Gap</span><span>%</span></div>'
     + rows.map(function (r) {
-      var v = r.v || 0, w = Math.min(50, Math.abs(v) / max * 50), g = o.good ? o.good(v) : v >= 0, c = v ? (g ? CH_GOOD : CH_BAD) : 'var(--mute)';
+      var v = r.v || 0, bv = r.bar !== undefined ? r.bar : v, w = Math.min(50, Math.abs(bv) / max * 50), g = r.good !== undefined ? r.good : o.good ? o.good(v) : v >= 0, c = v ? (g ? CH_GOOD : CH_BAD) : 'var(--mute)';
       return '<div class="dvr' + (r.click ? ' click' : '') + '"' + (r.click ? ' onclick="' + r.click + '"' : '') + '><div class="l"><b title="' + esc(r.label) + '">' + esc(r.label) + '</b>' + (r.sub ? '<small>' + esc(r.sub) + '</small>' : '') + '</div>'
-        + '<div class="t">' + (v ? '<i style="' + (v < 0 ? 'right:50%' : 'left:50%') + ';width:' + w.toFixed(2) + '%;background:' + (g ? CH_GOODL : CH_BADL) + '"></i>' : '') + '</div>'
+        + '<div class="t">' + (v ? '<i style="' + (bv < 0 ? 'right:50%' : 'left:50%') + ';width:' + w.toFixed(2) + '%;background:' + (g ? CH_GOODL : CH_BADL) + '"></i>' : '') + '</div>'
         + '<div class="n" style="color:' + c + '">' + (v > 0 ? '+' : v < 0 ? '−' : '') + fmt(Math.abs(v)) + '</div><div class="n" style="color:' + c + '">' + (r.pct === null || r.pct === undefined ? '—' : (r.pct > 0 ? '+' : r.pct < 0 ? '−' : '') + Math.abs(r.pct) + '%') + '</div></div>';
     }).join('');
 }
 
-// Thẻ KPI kỳ / luỹ kế: {cum, tag, title, label, val, of, gap, gapPct, goodGap, c3l, c3v, c3s, fa, bud, foot, footR, fmt}
+// Thẻ KPI kỳ / lũy kế: {cum, tag, title, label, val, of, gap, gapPct, goodGap, c3l, c3v, c3s, fa, bud, foot, footR, fmt}
 function chKCard(k) {
   var sc = Math.max(k.fa || 0, k.bud || 0) || 1, inB = Math.min(k.fa || 0, k.bud || 0), over = Math.max(0, (k.fa || 0) - (k.bud || 0));
   var gc = k.gap ? (k.goodGap ? CH_GOOD : CH_BAD) : 'var(--mute)';

@@ -11,11 +11,11 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script src="config.js?v=34"></script>
-<script src="data.js?v=34"></script>
-<script src="team.js?v=34"></script>
-<script src="charts.js?v=34"></script>
-<script src="budget.js?v=34"></script>
+<script src="config.js?v=35"></script>
+<script src="data.js?v=35"></script>
+<script src="team.js?v=35"></script>
+<script src="charts.js?v=35"></script>
+<script src="budget.js?v=35"></script>
 <style>
 :root{
   /* MMH Brand · bộ 0 thang xanh (skill mmh-brand, 10/2026) */
@@ -587,7 +587,7 @@ function ropt(list,v,blank){var l=(blank?['']:[]).concat(list);if(v&&l.indexOf(v
 function rinp(arr,i,c,ph,cls){return '<input'+(cls?' class="'+cls+'"':'')+' value="'+esc(window[arr][i][c]||'')+'" placeholder="'+esc(ph||'')+'" title="'+esc(window[arr][i][c]||'')+'" oninput="'+arr+'['+i+']['+c+']=this.value">';}
 function rulesRender(){
   var R=CFG.rules;
-  var h='<section class="rules"><div class="hd2"><button class="btn" onclick="load()">← Quay lại</button><h2>📏 Định mức chi phí</h2>'
+  var h='<section class="rules"><div class="hd2"><button class="btn" onclick="load()">← Quay lại</button><h2>Định mức chi phí</h2>'
     +(RSHEET?'<a class="lk" href="'+esc(RSHEET)+'" target="_blank" rel="noopener">Mở Sheet ↗</a>':'')
     +'<button class="btn" onclick="rulesAdd()">+ Thêm định mức</button><button class="btn pr" id="rsave" onclick="rulesSave()">Lưu</button></div>'
     +'<p class="help">Theo <b>Quy định phí công tác MMH-002</b> (sửa đổi 01/11/2024). App so từng dòng chi phí với bảng này và <b>cảnh báo</b> khi vượt — không tự từ chối.<br>'

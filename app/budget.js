@@ -8,7 +8,7 @@
 // App không chứa ID file — chỉ gọi theo backend key.
 // ============================================================
 var BME = null, BFILE = '', BSUB = 'report', BPER = 'fy', BREP = {}, BOPEN = {}, BKEYS = [], BROW = {}, BFC = {}, BFM = '', BFG = [], BEDIT = {}, BBUSY = false;
-var PLD = null, PLPER = 'fy', PLMODE = 'line', PLMEAS = 'fa', PLLINE = '1';
+var PLD = null, PLPER = '', PLMODE = 'line', PLMEAS = 'fa', PLLINE = '1';
 var BG_GAP_PCT = 0.10, BG_GAP_USD = 500;
 
 (function () {
@@ -33,7 +33,7 @@ var BG_GAP_PCT = 0.10, BG_GAP_USD = 500;
     + '.bgf textarea{width:100%;min-width:220px;min-height:34px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;font-size:13px;resize:vertical}'
     + '.bgf tr.chg td{background:var(--sel)}.bgf input:disabled,.bgf textarea:disabled{background:var(--soft);color:var(--mute)}'
     + '.bgsave{position:sticky;bottom:10px;display:flex;gap:10px;align-items:center;justify-content:flex-end;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-top:12px;box-shadow:0 6px 20px rgba(0,0,0,.08)}'
-    + '.plt td.l{white-space:nowrap}.plt tr.tot>td{font-weight:800;background:#F3F5F8;color:#22384F}.plt tr.click{cursor:pointer}';
+    + '.plt td.l{white-space:nowrap}.plt>thead>tr>th{position:static}.plt th.grp{text-align:center;background:#C8DCEF!important;border-bottom:0!important}.plt .bl{border-left:1px solid #C8DCEF}.plt tr.tot>td{font-weight:800;background:#F3F5F8;color:#22384F}.plt tr.click{cursor:pointer}';
   document.head.appendChild(css);
 })();
 
@@ -118,7 +118,7 @@ function bgLoad(force) {
 }
 function bgHead() {
   var files = (BME.master ? [bgFile('budget')] : []).concat(BME.files);
-  return '<section class="team"><div class="thead"><h2>💰 Ngân sách chi phí</h2><span class="note">' + esc(BME.role || '') + (BME.master ? '' : ' · bạn chỉ thấy file mình phụ trách') + '</span>'
+  return '<section class="team"><div class="thead"><h2>Ngân sách chi phí</h2><span class="note">' + esc(BME.role || '') + (BME.master ? '' : ' · bạn chỉ thấy file mình phụ trách') + '</span>'
     + '<button class="btn" onclick="bgLoad(true)">↻ Làm mới</button></div>'
     + '<div class="bgfile">' + files.map(function (f) { return '<button class="' + (f.key === BFILE ? 'on' : '') + '" onclick="bgPick(\'' + f.key + '\')">' + (f.no ? f.no + '. ' : '▦ ') + esc(f.name) + '<small>' + esc(f.pic) + '</small></button>'; }).join('') + '</div>'
     + '<div class="tb"><div class="seg"><button class="' + (BSUB === 'report' ? 'on' : '') + '" onclick="bgSub(\'report\')">📋 Báo cáo Budget vs F/A</button>'
@@ -140,7 +140,7 @@ function bgRender() {
   var todo = bgTodo(rows), master = BFILE === 'budget', by = bgMonthBy(all), fy = bgFyMonths(0);
   var end = BPER === 'fy' ? cur : ms[ms.length - 1] || cur, cms = fy.filter(function (m) { return m <= end; }), crow = all.filter(function (r) { return cms.indexOf(r.m) >= 0; }), C = bgSum(crow), Y = bgSum(all.filter(function (r) { return fy.indexOf(r.m) >= 0; }));
   var h = bgHead() + bgDue() + bgPeriodBar(by) + bgSummary(rows, crow, S, C, cms)
-    + '<div class="two" style="margin-bottom:18px">' + bgCard(false, bgPerLabel(BPER), S, ms, todo.length) + bgCard(true, 'Luỹ kế ' + mLabel(cms[0]) + ' → ' + mLabel(cms[cms.length - 1]), C, cms, null, Y) + '</div>'
+    + '<div class="two" style="margin-bottom:18px">' + bgCard(false, bgPerLabel(BPER), S, ms, todo.length) + bgCard(true, 'Lũy kế ' + mLabel(cms[0]) + ' → ' + mLabel(cms[cms.length - 1]), C, cms, null, Y) + '</div>'
     + bgMonthChart(by, ms) + bgGapCharts(rows, crow, cms) + bgShareChart(rows);
   if (!rows.length) h += '<div class="empty"><b>Không có dòng ngân sách nào trong ' + esc(bgPerLabel(BPER)) + '</b></div>';
   else h += chHead('Chi tiết theo loại chi phí', esc(bgPerLabel(BPER)) + ' · USD') + bgTable(rows, master);
@@ -170,13 +170,13 @@ function bgSummary(rows, crow, S, C, cms) {
   G.order.forEach(function (k) { var g = bgSum(G.o[k]).gap; if (worst === null || g > worst[1]) worst = [k, g]; if (best === null || g < best[1]) best = [k, g]; });
   var gp = function (g, b) { return '<b style="color:' + (g > 0 ? CH_BAD : CH_GOOD) + '">' + bgPct(g, b) + ' (' + (g > 0 ? '+' : '−') + '$' + kfmt(Math.abs(g)) + ')</b>'; };
   return '<div class="sumb"><b>' + esc(bgFile(BFILE).name) + '</b> · ' + esc(bgPerLabel(BPER)) + ': F/A <b>$' + kfmt(S.fa) + '</b> vs Budget $' + kfmt(S.bud) + ', gap ' + gp(S.gap, S.bud)
-    + ' · Luỹ kế ' + mLabel(cms[0]) + ' → ' + mLabel(cms[cms.length - 1]) + ': <b>$' + kfmt(C.fa) + '</b> vs $' + kfmt(C.bud) + ', gap ' + gp(C.gap, C.bud)
+    + ' · Lũy kế ' + mLabel(cms[0]) + ' → ' + mLabel(cms[cms.length - 1]) + ': <b>$' + kfmt(C.fa) + '</b> vs $' + kfmt(C.bud) + ', gap ' + gp(C.gap, C.bud)
     + (worst && worst[1] > 0 ? ' · Vượt nhiều nhất: ' + esc(worst[0]) + ' <b style="color:' + CH_BAD + '">+$' + kfmt(worst[1]) + '</b>' : '')
     + (best && best[1] < 0 ? ' · Dưới Budget nhiều nhất: ' + esc(best[0]) + ' <b style="color:' + CH_GOOD + '">−$' + kfmt(-best[1]) + '</b>' : '') + '.</div>';
 }
 function bgCard(cum, title, S, ms, todo, Y) {
   var cur = bgCur(), na = ms.filter(function (m) { return m < cur; }).length, nf = ms.length - na;
-  return chKCard({ cum: cum, tag: cum ? 'LUỸ KẾ' : 'KỲ ĐANG XEM', title: title, label: 'F/A', val: '$' + kfmt(S.fa), of: 'trên Budget $' + kfmt(S.bud),
+  return chKCard({ cum: cum, tag: cum ? 'LŨY KẾ' : 'KỲ ĐANG XEM', title: title, label: 'F/A', val: '$' + kfmt(S.fa), of: 'trên Budget $' + kfmt(S.bud),
     gap: S.gap, goodGap: S.gap <= 0, gapPct: bgPct(S.gap, S.bud), gapTxt: (S.gap > 0 ? '+' : S.gap < 0 ? '−' : '') + '$' + kfmt(Math.abs(S.gap)),
     c3l: 'Actual', c3v: '$' + kfmt(S.act), c3s: 'đã duyệt $' + kfmt(S.appr), fa: S.fa, bud: S.bud,
     foot: (na ? na + ' tháng Actual' : '') + (na && nf ? ' · ' : '') + (nf ? nf + ' tháng Forecast' : ''),
@@ -184,11 +184,12 @@ function bgCard(cum, title, S, ms, todo, Y) {
 }
 function bgMonthChart(by, ms) {
   var fy = bgFyMonths(0), cur = bgCur();
-  return '<div class="chp">' + chHead('Budget và F/A theo tháng', 'USD · cột đậm = Actual, cột nhạt = Forecast · bấm cột để xem tháng')
+  return '<div class="chp">' + chHead('Budget, F/A và Gap theo tháng', 'USD · Gap = F/A − Budget · bấm cột để xem tháng')
     + chCols(fy.map(function (m) { return { label: m.slice(4) + '/' + m.slice(2, 4), hi: ms.length < 12 && ms.indexOf(m) >= 0, click: "bgPer('" + m + "')" }; }),
       [{ name: 'Budget', color: '#C8DCEF', vals: fy.map(function (m) { return by[m].bud; }) },
-       { name: 'F/A', color: '#35506B', colors: fy.map(function (m) { return m < cur ? '#35506B' : '#7FA3CB'; }), vals: fy.map(function (m) { return by[m].fa; }), label: true }], { fmt: kfmt, h: 180 })
-    + chLeg([['#C8DCEF', 'Budget'], ['#35506B', 'F/A · Actual'], ['#7FA3CB', 'F/A · Forecast']]) + '</div>';
+       { name: 'F/A', color: '#35506B', colors: fy.map(function (m) { return m < cur ? '#35506B' : '#7FA3CB'; }), vals: fy.map(function (m) { return by[m].fa; }), label: true }],
+      { fmt: kfmt, h: 180, gap: { vals: fy.map(function (m) { return by[m].gap; }), good: function (x) { return x <= 0; }, fmt: kfmt } })
+    + chLeg([['#C8DCEF', 'Budget'], ['#35506B', 'F/A · Actual'], ['#7FA3CB', 'F/A · Forecast'], [CH_GOOD, 'Gap dưới Budget'], [CH_BAD, 'Gap vượt Budget']]) + '</div>';
 }
 function bgGapCharts(rows, crow, cms) {
   var key = BGGRP === 'et' ? function (r) { return r.et; } : function (r) { return r.mt; };
@@ -201,7 +202,7 @@ function bgGapCharts(rows, crow, cms) {
     var tot = 0, list = keys.map(function (k) { var s = gS(G, k), nm = BGGRP === 'et' ? bgEt(k) : { name: k, sub: '' }; tot += s.gap;
       return { label: nm.name, sub: nm.sub || ('F/A $' + kfmt(s.fa) + ' · Budget $' + kfmt(s.bud)), v: s.gap, pct: s.bud ? Math.round(s.gap / s.bud * 100) : null,
         click: BGGRP === 'mt' ? "var e=document.getElementById('bgmt" + bgSlug(k) + "');if(e)e.scrollIntoView({behavior:'smooth',block:'center'})" : '' }; });
-    return '<div class="kc' + (cum ? ' cum' : '') + '"><div class="kh"><span>' + (cum ? 'LUỸ KẾ' : 'KỲ ĐANG XEM') + '</span>' + esc(title) + '</div><div style="background:#fff;margin:0 2px 2px;padding:8px 12px 10px;border-radius:0 0 10px 10px">'
+    return '<div class="kc' + (cum ? ' cum' : '') + '"><div class="kh"><span>' + (cum ? 'LŨY KẾ' : 'KỲ ĐANG XEM') + '</span>' + esc(title) + '</div><div style="background:#fff;margin:0 2px 2px;padding:8px 12px 10px;border-radius:0 0 10px 10px">'
       + chDiv(list, { fmt: kfmt, max: max, good: function (v) { return v <= 0; }, left: 'dưới', right: 'vượt', head: BGGRP === 'et' ? 'Loại chi phí' : 'Management type' })
       + '<div class="dvf"><span>USD · % = gap / Budget</span><span>Tổng gap <b style="color:' + (tot > 0 ? CH_BAD : CH_GOOD) + '">' + (tot > 0 ? '+' : tot < 0 ? '−' : '') + kfmt(Math.abs(tot)) + '</b></span></div></div></div>';
   };
@@ -387,59 +388,78 @@ function plView() {
 function plPer(p) { PLPER = p; plRender(); }
 function plLy(m) { return (+m.slice(0, 4) - 1) + m.slice(4); }
 function plAgg(rows, ms, f) { var o = {}; rows.forEach(function (r) { if (ms.indexOf(r.m) >= 0) o[r.no] = (o[r.no] || 0) + r[f]; }); return o; }
-function plCharts(lines, L68, L67, ms, B, FA, LY) {
+function plGood(no, g) { return PL_COST[no] ? g <= 0 : g >= 0; }
+function plPct(g, b) { return b ? (g > 0 ? '+' : g < 0 ? '−' : '') + Math.abs(g / Math.abs(b) * 100).toFixed(1) + '%' : '—'; }
+function plDefPer() { var fy = bgFyMonths(0), prev = ymNow(-1); return fy.indexOf(prev) >= 0 ? prev : fy[0]; }
+function plNum(x) { return (x < 0 ? '−' : '') + Math.abs(x).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 }); }
+// Một bên (Tháng hoặc Lũy kế): thẻ Net Sales + chênh lệch từng chỉ tiêu (Favorable / Unfavorable)
+function plSide(cum, title, ms, lines, B, FA, LY) {
+  var cur = (PLD && PLD.month) || bgCur(), na = ms.filter(function (m) { return m < cur; }).length, nf = ms.length - na;
+  var ns = FA['1'] || 0, nb = B['1'] || 0, g = ns - nb, ly = LY['1'], yoy = ly ? (ns / ly - 1) * 100 : null;
+  var card = chKCard({ cum: cum, tag: cum ? 'LŨY KẾ' : 'THÁNG', title: title, label: 'Net Sales · F/A', val: plNum(ns), of: 'Budget ' + plNum(nb),
+    gap: g, goodGap: g >= 0, gapPct: plPct(g, nb), gapTxt: (g > 0 ? '+' : '') + plNum(g),
+    c3l: 'vs FY' + (fyStart(-1) - 1958), c3v: yoy === null ? '—' : '<span style="color:' + (yoy >= 0 ? CH_GOOD : CH_BAD) + '">' + (yoy > 0 ? '+' : yoy < 0 ? '−' : '') + Math.abs(yoy).toFixed(1) + '%</span>', c3s: ly ? 'FY' + (fyStart(-1) - 1958) + ' ' + plNum(ly) : 'chưa có số FY' + (fyStart(-1) - 1958),
+    fa: ns, bud: nb, foot: (na ? na + ' tháng Actual' : '') + (na && nf ? ' · ' : '') + (nf ? nf + ' tháng Forecast' : ''),
+    footR: ns ? 'Gross margin ' + pctTxt(FA['3'] || 0, ns) + ' · OI margin ' + pctTxt(FA['5'] || 0, ns) : '' });
+  var rows = lines.filter(function (l) { return /^[1-9]$/.test(l.no); }).map(function (l) {
+    var b = B[l.no] || 0, f = FA[l.no] || 0, gg = f - b, good = plGood(l.no, gg);
+    return { label: l.name, sub: 'F/A ' + plNum(f) + ' · Budget ' + plNum(b), v: gg, bar: good ? Math.abs(gg) : -Math.abs(gg), good: good, pct: b ? Math.round(gg / Math.abs(b) * 100) : null, click: "PLLINE='" + l.no + "';plRender()" }; });
+  return '<div>' + card + '<div style="padding:10px 2px 0">' + chDiv(rows, { fmt: function (x) { return plNum(x); }, head: 'Chỉ tiêu', left: 'Unfavorable', right: 'Favorable' }) + '</div></div>';
+}
+// Biểu đồ tháng của 1 chỉ tiêu: Budget · F/A (Actual / Forecast) · Gap
+function plChart(lines, L68, ms, cms) {
   var fy = bgFyMonths(0), cur = (PLD && PLD.month) || bgCur(), no = PLLINE, ln = lines.filter(function (l) { return l.no === no; })[0] || lines[0]; no = ln.no;
-  var v = function (L, m, f) { var r = L.filter(function (x) { return x.no === no && x.m === m; })[0]; return r ? r[f] || 0 : 0; };
+  var v = function (m, f) { var r = L68.filter(function (x) { return x.no === no && x.m === m; })[0]; return r ? r[f] || 0 : 0; };
   var sel = '<select class="sel" style="height:34px" onchange="PLLINE=this.value;plRender()">' + lines.map(function (l) { return '<option value="' + esc(l.no) + '"' + (l.no === no ? ' selected' : '') + '>' + esc(l.name) + '</option>'; }).join('') + '</select>';
-  var neg = fy.some(function (m) { return v(L68, m, 'fa') < 0 || v(L68, m, 'bud') < 0; });
-  var chart = chCols(fy.map(function (m) { return { label: m.slice(4) + '/' + m.slice(2, 4), hi: ms.length < 12 && ms.indexOf(m) >= 0, click: "plPer('" + m + "')" }; }),
-    [{ name: 'Budget', color: '#C8DCEF', vals: fy.map(function (m) { return v(L68, m, 'bud'); }) },
-     { name: 'F/A', color: '#35506B', colors: fy.map(function (m) { return m < cur ? '#35506B' : '#7FA3CB'; }), vals: fy.map(function (m) { return v(L68, m, 'fa'); }), label: true },
-     { name: 'FY' + (fyStart(-1) - 1958), color: '#9DBCDB', vals: fy.map(function (m) { return v(L67, plLy(m), 'fa'); }) }], { fmt: function (x) { return Math.round(x).toLocaleString('en-US'); }, h: 190 });
-  var gl = lines.filter(function (l) { return /^[1-9]$/.test(l.no); }), mx = 0;
-  gl.forEach(function (l) { mx = Math.max(mx, Math.abs((FA[l.no] || 0) - (B[l.no] || 0))); });
-  // tô màu theo bản chất chỉ tiêu: chi phí (2, 4, 8) thấp hơn Budget là tốt
-  var gap = chDiv(gl.map(function (l) { var b = B[l.no] || 0, g = (FA[l.no] || 0) - b; return { label: l.name, sub: 'F/A ' + kusd(FA[l.no] || 0) + ' · Budget ' + kusd(b), v: PL_COST[l.no] ? -g : g, pct: b ? Math.round((PL_COST[l.no] ? -g : g) / Math.abs(b) * 100) : null, click: "PLLINE='" + l.no + "';plRender()" }; }),
-    { fmt: kusd, max: mx, head: 'Chỉ tiêu', left: 'xấu hơn', right: 'tốt hơn' });
-  return '<div class="two" style="margin:4px 0 18px"><div class="chp">' + chHead('Theo tháng', 'K USD · ' + (neg ? 'tháng âm hiện là 0 trên biểu đồ · ' : '') + 'bấm cột để xem tháng', sel) + chart
-    + chLeg([['#C8DCEF', 'Budget'], ['#35506B', 'F/A · Actual'], ['#7FA3CB', 'F/A · Forecast'], ['#9DBCDB', 'FY' + (fyStart(-1) - 1958) + ' cùng tháng']]) + '</div>'
-    + '<div class="chp">' + chHead('Chênh lệch so với Budget', esc(bgPerLabel(PLPER)) + ' · K USD · chi phí thấp hơn Budget tính là tốt') + gap + '</div></div>';
+  var neg = fy.some(function (m) { return v(m, 'fa') < 0 || v(m, 'bud') < 0; }), f0 = function (x) { return Math.round(x).toLocaleString('en-US'); };
+  var chart = chCols(fy.map(function (m) { return { label: m.slice(4) + '/' + m.slice(2, 4), hi: ms.indexOf(m) >= 0, cls: cms.indexOf(m) >= 0 && ms.indexOf(m) < 0 ? 'lo' : '', click: "plPer('" + m + "')", tip: 'Chọn tháng ' + mLabel(m) }; }),
+    [{ name: 'Budget', color: '#C8DCEF', vals: fy.map(function (m) { return v(m, 'bud'); }) },
+     { name: 'F/A', color: '#35506B', colors: fy.map(function (m) { return m < cur ? '#35506B' : '#7FA3CB'; }), vals: fy.map(function (m) { return v(m, 'fa'); }), label: true }],
+    { fmt: f0, h: 200, gap: { vals: fy.map(function (m) { return v(m, 'fa') - v(m, 'bud'); }), good: function (x) { return plGood(no, x); }, fmt: f0 } });
+  return '<div class="chp">' + chHead(ln.name + ' theo tháng', 'K USD · Budget, F/A và Gap (F/A − Budget) · ' + (neg ? 'số âm hiện là 0 trên cột · ' : '') + 'bấm cột để chọn tháng', sel) + chart
+    + chLeg([['#C8DCEF', 'Budget'], ['#35506B', 'F/A · Actual'], ['#7FA3CB', 'F/A · Forecast'], [CH_GOOD, 'Gap Favorable'], [CH_BAD, 'Gap Unfavorable'], ['#EAF1F8', 'Tháng đang xem / Lũy kế']]) + '</div>';
 }
 function plRender() {
   if (PAGE !== 'pl' || !PLD) return;
-  var ms = bgMonths(PLPER), cur = (PLD.month || bgCur()), L68 = PLD.fy68 || [], L67 = PLD.fy67 || [];
+  if (!PLPER) PLPER = plDefPer();
+  var ms = bgMonths(PLPER), fy = bgFyMonths(0), cur = (PLD.month || bgCur()), L68 = PLD.fy68 || [], L67 = PLD.fy67 || [], LYN = 'FY' + (fyStart(-1) - 1958);
+  var end = PLPER === 'fy' ? cur : ms[ms.length - 1] || cur, cms = fy.filter(function (m) { return m <= end; });
   var lines = [], seen = {}; L68.forEach(function (r) { if (!seen[r.no]) { seen[r.no] = 1; lines.push({ no: r.no, name: r.line, vn: r.vn }); } });
-  var B = plAgg(L68, ms, 'bud'), FA = plAgg(L68, ms, 'fa'), LY = plAgg(L67, ms.map(plLy), 'fa'), ns = FA['1'] || 0, nsB = B['1'] || 0;
-  var kp = function (lb, no, sub) { var v = FA[no] || 0, g = v - (B[no] || 0), good = PL_COST[no] ? g <= 0 : g >= 0;
-    return '<div class="kpi' + (no === '1' ? ' main' : '') + '"><div class="lb">' + lb + '</div><div class="v">' + kusd(v) + '</div><div class="s"><span class="' + (g ? (good ? 'dn' : 'up') : '') + '">' + sgn(g, kusd) + '</span> vs Budget' + (sub ? ' · ' + sub : '') + '</div></div>'; };
-  var h = '<section class="team"><div class="thead"><h2>📈 P&L FY' + (fyStart(0) - 1958) + '</h2><span class="note">K USD · nguồn: tab “MMH P&L Detail” · F/A = Actual tháng đã qua, Forecast tháng này & tới</span><button class="btn" onclick="plView()">↻ Làm mới</button></div>'
-    + '<div class="tb">' + bgPerBar(PLPER, 'plPer') + '<span class="note">' + esc(bgPerLabel(PLPER)) + '</span></div>'
-    + '<div class="bgk">' + kp('Net Sales', '1', LY['1'] ? 'YoY ' + sgn(Math.round((ns / LY['1'] - 1) * 100), String) + '%' : '') + kp('Gross income', '3', ns ? 'biên ' + pctTxt(FA['3'] || 0, ns) : '')
-    + kp('SG&A', '4', ns ? pctTxt(FA['4'] || 0, ns) + ' DS' : '') + kp('Operating Income', '5', ns ? 'biên ' + pctTxt(FA['5'] || 0, ns) : '') + kp('Net Income', '9', '') + '</div>'
-    + (lines.length ? plCharts(lines, L68, L67, ms, B, FA, LY) : '')
-    + '<div class="tb"><div class="seg"><button class="' + (PLMODE === 'line' ? 'on' : '') + '" onclick="PLMODE=\'line\';plRender()">Theo chỉ tiêu</button><button class="' + (PLMODE === 'month' ? 'on' : '') + '" onclick="PLMODE=\'month\';plRender()">Theo tháng</button></div>'
-    + (PLMODE === 'month' ? '<div class="seg">' + [['fa', 'F/A'], ['bud', 'Budget'], ['gap', 'Gap'], ['ly', 'FY67 cùng kỳ']].map(function (x) { return '<button class="' + (PLMEAS === x[0] ? 'on' : '') + '" onclick="PLMEAS=\'' + x[0] + '\';plRender()">' + x[1] + '</button>'; }).join('') + '</div>' : '') + '</div>';
-  if (!lines.length) h += '<div class="empty"><b>Chưa đọc được dòng P&L nào</b></div>';
-  else if (PLMODE === 'line') {
-    h += '<div class="tbx"><table class="grid plt"><thead><tr><th>Chỉ tiêu</th><th class="num">Budget</th><th class="num">F/A</th><th class="num">Gap</th><th class="num">% Budget</th><th class="num">% DS</th><th class="num">FY67 cùng kỳ</th><th class="num">YoY</th></tr></thead><tbody>'
+  var B = plAgg(L68, ms, 'bud'), FA = plAgg(L68, ms, 'fa'), LY = plAgg(L67, ms.map(plLy), 'fa');
+  var CB = plAgg(L68, cms, 'bud'), CF = plAgg(L68, cms, 'fa'), CL = plAgg(L67, cms.map(plLy), 'fa');
+  var sT = bgPerLabel(PLPER), cT = 'Lũy kế ' + mLabel(cms[0]) + ' → ' + mLabel(cms[cms.length - 1]);
+  var h = '<section class="team"><div class="thead"><h2>P&L FY' + (fyStart(0) - 1958) + '</h2><span class="note">K USD · nguồn: tab “MMH P&L Detail” · F/A = Actual với tháng đã khóa sổ, Forecast với tháng hiện tại và các tháng tới</span><button class="btn" onclick="plView()">↻ Làm mới</button></div>'
+    + '<div class="tb">' + bgPerBar(PLPER, 'plPer') + '</div>';
+  if (!lines.length) { document.getElementById('main').innerHTML = h + '<div class="empty"><b>Chưa đọc được dòng P&L nào</b></div></section>'; return; }
+  h += '<div class="two" style="margin-bottom:22px">' + plSide(false, sT, ms, lines, B, FA, LY) + plSide(true, cT, cms, lines, CB, CF, CL) + '</div>'
+    + plChart(lines, L68, ms, cms)
+    + '<div class="tb"><div class="seg"><button class="' + (PLMODE === 'line' ? 'on' : '') + '" onclick="PLMODE=\'line\';plRender()">Tháng và Lũy kế</button><button class="' + (PLMODE === 'month' ? 'on' : '') + '" onclick="PLMODE=\'month\';plRender()">12 tháng</button></div>'
+    + (PLMODE === 'month' ? '<div class="seg">' + [['fa', 'F/A'], ['bud', 'Budget'], ['gap', 'Gap'], ['ly', LYN]].map(function (x) { return '<button class="' + (PLMEAS === x[0] ? 'on' : '') + '" onclick="PLMEAS=\'' + x[0] + '\';plRender()">' + x[1] + '</button>'; }).join('') + '</div>' : '') + '</div>';
+  var gc = function (no, g) { return g ? (plGood(no, g) ? 'dn' : 'up') : ''; };
+  if (PLMODE === 'line') {
+    var ns = FA['1'] || 0, cns = CF['1'] || 0;
+    h += '<div class="tbx"><table class="grid plt"><thead><tr><th rowspan="2">Chỉ tiêu (K USD)</th><th colspan="4" class="grp bl">' + esc(sT) + '</th><th colspan="7" class="grp bl">' + esc(cT) + '</th></tr><tr>'
+      + ['Budget', 'F/A', 'Gap', 'Gap %'].map(function (x, i) { return '<th class="num' + (i ? '' : ' bl') + '">' + x + '</th>'; }).join('')
+      + ['Budget', 'F/A', 'Gap', 'Gap %', '% Net Sales', LYN, 'YoY'].map(function (x, i) { return '<th class="num' + (i ? '' : ' bl') + '">' + x + '</th>'; }).join('') + '</tr></thead><tbody>'
       + lines.map(function (l) {
-        var b = B[l.no] || 0, f = FA[l.no] || 0, g = f - b, ly = LY[l.no], good = PL_COST[l.no] ? g <= 0 : g >= 0, tot = /^[3579]$/.test(l.no);
-        return '<tr class="' + (tot ? 'tot' : '') + (l.no === '4' ? ' r click' : '') + '"' + (l.no === '4' ? ' onclick="BFILE=\'budget\';BSUB=\'report\';BPER=PLPER;go(\'budget\')" title="Xem chi tiết SG&A trong Ngân sách chi phí"' : '') + '><td class="l">' + esc(l.name) + (l.no === '4' ? ' <span class="note">→ chi tiết</span>' : '') + '<div class="note">' + esc(l.vn.replace(/^\d+\s*/, '')) + '</div></td>'
-          + '<td class="num">' + kusd(b) + '</td><td class="num"><b>' + kusd(f) + '</b></td><td class="num ' + (g ? (good ? 'dn' : 'up') : '') + '">' + sgn(g, kusd) + '</td>'
-          + '<td class="num">' + pctTxt(f, b) + '</td><td class="num">' + (l.no === '1' ? '' : pctTxt(f, ns)) + '<div class="note">' + (l.no === '1' ? '' : 'Budget ' + pctTxt(b, nsB)) + '</div></td>'
-          + '<td class="num">' + (ly !== undefined ? kusd(ly) : '—') + '</td><td class="num">' + (ly ? '<span class="' + ((PL_COST[l.no] ? f <= ly : f >= ly) ? 'dn' : 'up') + '">' + sgn(Math.round((f / ly - 1) * 100), String) + '%</span>' : '—') + '</td></tr>';
+        var b = B[l.no] || 0, f = FA[l.no] || 0, g = f - b, cb = CB[l.no] || 0, cf = CF[l.no] || 0, cg = cf - cb, ly = CL[l.no], tot = /^[3579]$/.test(l.no), yoy = ly ? (cf / ly - 1) * 100 : null;
+        return '<tr class="' + (tot ? 'tot' : '') + '"><td class="l">' + esc(l.name) + (l.no === '4' ? ' <a class="lk" href="javascript:void 0" onclick="BFILE=\'budget\';BSUB=\'report\';BPER=PLPER;go(\'budget\')">chi tiết SG&A →</a>' : '') + '<div class="note">' + esc(l.vn.replace(/^\d+\s*/, '')) + '</div></td>'
+          + '<td class="num bl">' + plNum(b) + '</td><td class="num"><b>' + plNum(f) + '</b></td><td class="num ' + gc(l.no, g) + '">' + sgn(g, plNum) + '</td><td class="num ' + gc(l.no, g) + '">' + plPct(g, b) + '</td>'
+          + '<td class="num bl">' + plNum(cb) + '</td><td class="num"><b>' + plNum(cf) + '</b></td><td class="num ' + gc(l.no, cg) + '">' + sgn(cg, plNum) + '</td><td class="num ' + gc(l.no, cg) + '">' + plPct(cg, cb) + '</td>'
+          + '<td class="num">' + (l.no === '1' ? '100%' : pctTxt(cf, cns)) + '</td><td class="num">' + (ly !== undefined ? plNum(ly) : '—') + '</td>'
+          + '<td class="num">' + (yoy === null ? '—' : '<span class="' + (plGood(l.no, cf - ly) ? 'dn' : 'up') + '">' + (yoy > 0 ? '+' : yoy < 0 ? '−' : '') + Math.abs(yoy).toFixed(1) + '%</span>') + '</td></tr>';
       }).join('') + '</tbody></table></div>';
   } else {
     var by = function (no, m) { var r68 = L68.filter(function (r) { return r.no === no && r.m === m; })[0] || {}, r67 = L67.filter(function (r) { return r.no === no && r.m === plLy(m); })[0] || {};
       return PLMEAS === 'ly' ? r67.fa : PLMEAS === 'bud' ? r68.bud : PLMEAS === 'gap' ? (r68.fa || 0) - (r68.bud || 0) : r68.fa; };
-    h += '<div class="tbx"><table class="grid bgm plt"><thead><tr><th>Chỉ tiêu (K USD)</th>' + ms.map(function (m) { return '<th class="' + (m === cur ? 'cur' : '') + '">' + m.slice(4) + '/' + m.slice(2, 4) + (m === cur ? ' ●' : '') + '</th>'; }).join('') + '<th>Cộng</th></tr></thead><tbody>'
+    h += '<div class="tbx"><table class="grid bgm plt"><thead><tr><th>Chỉ tiêu (K USD)</th>' + fy.map(function (m) { return '<th class="click' + (ms.indexOf(m) >= 0 ? ' cur' : '') + '" onclick="plPer(\'' + m + '\')">' + m.slice(4) + '/' + m.slice(2, 4) + '</th>'; }).join('') + '<th>Cả kỳ</th></tr></thead><tbody>'
       + lines.map(function (l) {
         var t = 0, tot = /^[3579]$/.test(l.no);
-        return '<tr class="' + (tot ? 'tot' : '') + '"><td>' + esc(l.name) + '</td>' + ms.map(function (m) { var v = by(l.no, m); if (v === undefined) return '<td class="note">·</td>'; t += v;
-          var cls = PLMEAS === 'gap' && v ? ((PL_COST[l.no] ? v <= 0 : v >= 0) ? 'dn' : 'up') : '';
-          return '<td class="' + (m === cur ? 'cur ' : '') + cls + '">' + (PLMEAS === 'gap' ? sgn(v, kusd) : kusd(v)) + '</td>'; }).join('') + '<td><b>' + (PLMEAS === 'gap' ? sgn(t, kusd) : kusd(t)) + '</b></td></tr>';
+        return '<tr class="' + (tot ? 'tot' : '') + '"><td>' + esc(l.name) + '</td>' + fy.map(function (m) { var v = by(l.no, m); if (v === undefined) return '<td class="note">·</td>'; t += v;
+          return '<td class="' + (ms.indexOf(m) >= 0 ? 'cur ' : '') + (PLMEAS === 'gap' ? gc(l.no, v) : '') + '">' + (PLMEAS === 'gap' ? sgn(v, plNum) : plNum(v)) + '</td>'; }).join('') + '<td><b>' + (PLMEAS === 'gap' ? sgn(t, plNum) : plNum(t)) + '</b></td></tr>';
       }).join('') + '</tbody></table></div>';
   }
-  h += '<p class="note">Net Sales tự động từ Turnover · SG&A tự động từ MMH Budget (Report) · Cost of Sales, Ordinary Income, thuế: Actual nhập tay trên Sheet P&L. Chi phí (2, 4, 8): F/A thấp hơn Budget là tốt (xanh).</p>';
+  h += '<p class="note">Gap = F/A − Budget. <b>Favorable</b> (xanh) / <b>Unfavorable</b> (đỏ): doanh thu và lợi nhuận cao hơn Budget là Favorable; chi phí (Cost of Sales, SG&A Expenses, Corporate income tax) thấp hơn Budget là Favorable. '
+    + 'Net Sales lấy tự động từ Turnover · SG&A Expenses lấy tự động từ MMH Budget (tab Report) · Cost of Sales, Ordinary Income và thuế: Actual nhập tay trên Sheet P&L.</p>';
   document.getElementById('main').innerHTML = h + '<div class="spacer"></div></section>';
 }
