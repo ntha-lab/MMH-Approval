@@ -4,28 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MMH Approval</title>
-<meta name="theme-color" content="#0f1b2d">
+<meta name="theme-color" content="#35506B">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="MMH Approval">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="config.js?v=33"></script>
-<script src="data.js?v=33"></script>
-<script src="team.js?v=33"></script>
-<script src="budget.js?v=33"></script>
+<script src="config.js?v=34"></script>
+<script src="data.js?v=34"></script>
+<script src="team.js?v=34"></script>
+<script src="charts.js?v=34"></script>
+<script src="budget.js?v=34"></script>
 <style>
 :root{
-  --bg:#f3f5f8;--card:#fff;--ink:#0f1b2d;--mute:#5d6b7e;--line:#e3e8ef;--soft:#f7f9fb;
-  --navy:#0f1b2d;--trip:#6d4bd8;--tripbg:#efeafd;--sample:#0b8a7c;--samplebg:#e2f5f2;--expense:#c2410c;--expensebg:#ffedd5;
-  --ok:#14804a;--okbg:#e3f6eb;--bad:#c8371e;--badbg:#fdeae6;--warn:#b26b00;--warnbg:#fff4de;--sel:#eef4ff;--selline:#9cc0ff;--acc:#1f6feb
+  /* MMH Brand · bộ 0 thang xanh (skill mmh-brand, 10/2026) */
+  --bg:#fff;--card:#fff;--panel:#F3F5F8;--pale:#EAF1F8;--ink:#2C3A48;--head:#22384F;--mute:#5F7186;--line:#DDE3EA;--soft:#F3F5F8;
+  --navy:#35506B;--blue:#5B87B8;--trip:#35506B;--tripbg:#EAF1F8;--sample:#3E7A72;--samplebg:#E3EFED;--expense:#8A5A3C;--expensebg:#F5ECE4;
+  --ok:#4E9A78;--okbg:#E6F2EC;--bad:#C2605C;--badbg:#F8E8E7;--warn:#9A7420;--warnbg:#FFF8EC;--sel:#EAF1F8;--selline:#9DBCDB;--acc:#5B87B8;
+  --font:"Aptos","Segoe UI",system-ui,-apple-system,sans-serif
 }
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:15px/1.5 "Be Vietnam Pro",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--font);-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit;color:inherit}
 .wrap{max-width:1280px;margin:0 auto;padding:0 max(3vw,16px)}
 
@@ -289,11 +290,56 @@ a.lk{color:var(--acc);font-size:13px;font-weight:600;text-decoration:none}
   .bulk .bb.ap{grid-column:1}.bulk .bb.rj{grid-column:2}
   .bulk .prog{grid-column:1/-1}
 }
+/* ===== MMH Brand overrides — navbar #35506B · mục chọn #5B87B8 · card #F3F5F8 không viền · bảng trắng kẻ ngang ===== */
+header{background:#35506B}
+.logo{width:auto;height:30px;border-radius:3px;background:none;display:block}
+.brand small{color:#C8DCEF}.who{color:#EAF1F8}.sync{color:#C8DCEF}.sync.on{color:#FBE9B7}.sync .dot{background:#FBE9B7}
+.ibtn.inst{background:#4E9A78;border-color:#4E9A78;color:#fff}.ibtn.inst:hover{background:#5DAA87}
+#nav{background:#fff;border-top:0;border-bottom:1px solid #DDE3EA}
+.nav button{color:#5F7186}.nav button:hover{background:#F3F5F8;color:#22384F}
+.nav button.on{background:#5B87B8;color:#fff}
+.nav button b{background:#EAF1F8;color:#22384F}.nav button.on b{background:#fff;color:#35506B}
+.nav .me{color:#5F7186}
+h2,.thead h2,.rules h2,.setup h2,.sheet h3{color:#22384F}
+.kpi,.panel,.doc,.card,.form,.pl,.ovk div,.setup,.rv,.refs{background:#F3F5F8;border-color:transparent}
+.kpi .v{color:#22384F}.kpi.main{background:#35506B;border-color:#35506B}.kpi.main .v{color:#fff}.kpi.main .lb,.kpi.main .s{color:#C8DCEF}
+.kpi.click:hover{border-color:#9DBCDB}.kpi.kon{outline-color:#35506B}
+.doc.ro{background:#F7F8FA;opacity:.9}
+.tbl,.rtbl,.tbx{background:#fff;border-color:transparent;border-radius:0}
+.grid>thead>tr>th,.rtbl th{background:#EAF1F8;color:#22384F;font-weight:700;border-bottom:1.5px solid #5B87B8}
+.grid>tbody>tr.r:hover>td{background:#F7F9FB}
+.grid>tbody>tr.det>td{background:#F3F5F8}
+.lines{background:#fff}.lines th{background:#EAF1F8;color:#22384F;font-weight:700;border-bottom:1.5px solid #5B87B8}
+.seg{border-color:#DDE3EA}.seg button.on{background:#5B87B8;color:#fff}.seg button b{background:#EAF1F8;color:#22384F}
+.btn.pr,.setup .bb,.sheet .bb{background:#35506B;border-color:#35506B;color:#fff}
+.chips span.pay{background:#EAF1F8;border-color:#9DBCDB;color:#35506B}
+.chip,.chip button{color:#35506B}
+.refs .h{background:#EAF1F8;color:#22384F}
+.rv .h.high{color:#8E3A36}.rv .h.mid{color:#6B5317}.rv .h.low{color:#2F6B50}
+.ovbox{border:0;border-left:4px solid #EDD9A3;color:#5C4A1A}.ovbox.b{border-left-color:#C2605C;color:#7A2E2B}
+.ftog{border-color:#EDD9A3;color:#6B5317}.ftog.on{background:#9A7420;border-color:#9A7420}
+.chips span.ov{border-color:#EDD9A3;color:#6B5317}.chips span.ov.b{border-color:#E6B1AE;color:#8E3A36}
+.bulk .in{background:#35506B;box-shadow:0 10px 30px rgba(34,56,79,.35)}
+.bulk input{background:#2C4A5E;border-color:#5B87B8}.bulk input::placeholder{color:#C8DCEF}
+.bb.ap{background:#4E9A78;color:#fff}.bb.gh{color:#EAF1F8;border-color:#7FA3CB}.prog{background:#2C4A5E}.prog i{background:#4E9A78}
+.mini.a:hover{border-color:#A9D3BE}.mini.x:hover{border-color:#E6B1AE}
+.sheet{background:rgba(34,56,79,.55)}.sheet li:before{background:#35506B}
+.sheet .code{border-color:#9DBCDB;background:#EAF1F8}
+.toast{border-color:transparent;border-left-color:var(--ok);background:#fff;box-shadow:0 10px 30px rgba(34,56,79,.18)}
+.ovbar{background:#DDE3EA}.ovbar i{background:#5B87B8}
+.ovband{display:flex;flex-wrap:wrap;background:#EAF1F8;border-radius:10px;padding:12px 0;margin:4px 0 18px}
+.ovband div{flex:1 1 150px;padding:2px 18px;border-left:1px solid #C8DCEF}.ovband div:first-child{border-left:0}
+.ovband small{display:block;font-size:11px;font-weight:700;color:#5F7186;text-transform:uppercase;letter-spacing:.03em}
+.ovband b{display:block;font-size:24px;color:#22384F;line-height:1.2;white-space:nowrap}.ovband span{font-size:12.5px;color:#2C3A48}
+@media(max-width:600px){.ovband div{flex-basis:45%;border-left:0;padding:4px 14px}.ovband b{font-size:20px}}
+.note{color:#5F7186}a.lk{color:#1155CC}
+.ft{display:flex;align-items:center;gap:10px;border-top:2px solid #5B87B8;margin-top:10px;padding-top:10px;padding-bottom:16px;font-size:12.5px;color:#5F7186}
+.ft img{height:18px;border-radius:2px}
 </style>
 </head>
 <body>
 <header><div class="wrap hd">
-  <div class="logo">M</div>
+  <img class="logo" src="logo.png" alt="MANI">
   <div class="brand"><b>MMH Approval</b><small>Phê duyệt Chi phí · Hàng mẫu · Công tác</small></div>
   <div class="sp"></div>
   <span class="sync" id="sync"></span><span class="who" id="who"></span>
@@ -306,13 +352,14 @@ a.lk{color:var(--acc);font-size:13px;font-weight:600;text-decoration:none}
 
 <nav id="nav"></nav>
 <main class="wrap" id="main"><div class="loading">Đang tải…</div></main>
+<footer class="wrap ft"><img src="logo.png" alt="">MANI Medical Hanoi · MMH Approval</footer>
 <div class="bulk" id="bulk" hidden></div>
 <div id="toast"></div>
 
 <script>
-var SRCS={sample:{label:'Hàng mẫu',tag:'▣ Hàng mẫu',rgb:'11,138,124',c:'var(--sample)'},trip:{label:'Công tác',tag:'✈ Công tác',rgb:'109,75,216',c:'var(--trip)'},expense:{label:'Chi phí',tag:'₫ Chi phí',rgb:'194,65,12',c:'var(--expense)'}};
+var SRCS={sample:{label:'Hàng mẫu',tag:'▣ Hàng mẫu',rgb:'62,122,114',c:'var(--sample)'},trip:{label:'Công tác',tag:'✈ Công tác',rgb:'53,80,107',c:'var(--trip)'},expense:{label:'Chi phí',tag:'₫ Chi phí',rgb:'138,90,60',c:'var(--expense)'}};
 var DATA=null, STALE=false, VIEW='pending', SRC='all', PIC='', Q='', OVER=false, SEL={}, OPEN={}, RUNNING=false, PAGE='inbox';
-var COLORS=['#1f6feb','#d97706','#0b8a7c','#6d4bd8','#db2777','#0891b2','#65a30d','#9333ea','#dc2626','#475569'];
+var COLORS=['#35506B','#5B87B8','#7FA3CB','#2C4A5E','#4E9A78','#5B9A91','#6B95B8','#B4735F','#8A6A1F','#5F7186'];
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
 function vnd(n){return n?Math.round(n).toLocaleString('vi-VN')+' ₫':'';}
 function amt(x){return x.amountText||vnd(x.amount);}

@@ -278,7 +278,7 @@ function actualRender() {
     + '<b>Tiêu ít hơn</b> cũng cần xem lại (ước tính dư, tách khoản, hoặc chưa nhập đủ). <b>Quá ngày cần</b>: đã qua ngày cần (cột N) mà dòng chưa có số thực tế.</p>'
     + '<div class="kpis k4">' + card('over', '⛔', 'Thực tế VƯỢT duyệt', over, over.length ? 'vượt tổng ' + short(sum(over, function (d) { return d.diff; })) + ' ₫' : 'không có', 'var(--bad)')
     + card('under', '🔽', 'Tiêu ÍT HƠN duyệt', under, under.length ? 'thấp hơn tổng ' + short(-sum(under, function (d) { return d.diff; })) + ' ₫' : 'không có', 'var(--warn)')
-    + card('late', '⏰', 'Quá ngày cần, CHƯA có thực tế', late, late.length ? 'đang treo ' + short(sum(late, function (d) { return d.apr; })) + ' ₫ đã duyệt' : 'không có', '#7c3aed')
+    + card('late', '⏰', 'Quá ngày cần, CHƯA có thực tế', late, late.length ? 'đang treo ' + short(sum(late, function (d) { return d.apr; })) + ' ₫ đã duyệt' : 'không có', '#35506B')
     + card('ok', '✅', 'Khớp phê duyệt', ok, wait.length + ' chứng từ chưa tới ngày cần', 'var(--ok)') + '</div>'
     + '<div class="tb"><div class="seg">' + [['over', 'Vượt'], ['under', 'Ít hơn'], ['late', 'Quá hạn'], ['wait', 'Chưa tới hạn'], ['ok', 'Khớp'], ['all', 'Tất cả']].map(function (x) { return '<button class="' + (ACTF === x[0] ? 'on' : '') + '" onclick="ACTF=\'' + x[0] + '\';actualRender()">' + x[1] + '</button>'; }).join('') + '</div>'
     + '<select class="sel" onchange="ACTPIC=this.value;actualRender()"><option value="">Mọi PIC</option>' + Object.keys(pics).sort().map(function (p) { return '<option' + (p === ACTPIC ? ' selected' : '') + '>' + esc(p) + '</option>'; }).join('') + '</select></div>';
@@ -345,10 +345,12 @@ function overviewRender() {
     + '<div class="tb"><div class="seg">' + [['m', 'Tháng này'], ['pm', 'Tháng trước'], ['q', 'Quý này'], ['fy', 'Kỳ ' + (fyStart(0) - 1958)], ['pfy', 'Kỳ ' + (fyStart(-1) - 1958)], ['all', 'Tất cả']].map(function (x) { return '<button class="' + (OVP === x[0] ? 'on' : '') + '" onclick="OVP=\'' + x[0] + '\';OVOPEN={};overviewRender()">' + x[1] + '</button>'; }).join('') + '</div>'
     + ovSel('one', 'Tháng', OVP === 'custom' && OVFROM === OVTO ? OVFROM : '') + ovSel('from', 'Từ', OVP === 'custom' ? OVFROM : '') + ovSel('to', 'Đến', OVP === 'custom' ? OVTO : '') + '</div>';
   if (!gOrder.length) h += '<div class="empty"><b>Không có chi phí nào trong khoảng này</b></div>';
-  gOrder.sort(function (a, b) { return gSum(G[b], 'apr') - gSum(G[a], 'apr'); }).forEach(function (g) {
+  gOrder.sort(function (a, b) { return gSum(G[b], 'apr') - gSum(G[a], 'apr'); });
+  if (gOrder.length && typeof chHBars === 'function') h += ovCharts(G, gOrder, rows, R);
+  gOrder.forEach(function (g, gi) {
     var grp = G[g], ps = grp.order.slice().sort(function (a, b) { return grp.m[b].apr - grp.m[a].apr; });
     var gApr = gSum(grp, 'apr'), gAct = gSum(grp, 'act'), gActApr = gSum(grp, 'actApr'), gWait = gSum(grp, 'wait'), gLate = gSum(grp, 'late');
-    h += '<div class="doc"><div class="dh"><div><b class="dno">👥 Nhóm ' + esc(g) + '</b><div class="note">' + ps.length + ' thành viên · ' + (tot.apr ? Math.round(100 * gApr / tot.apr) : 0) + '% tổng đã duyệt</div></div>'
+    h += '<div class="doc" id="ovg' + gi + '"><div class="dh"><div><b class="dno">👥 Nhóm ' + esc(g) + '</b><div class="note">' + ps.length + ' thành viên · ' + (tot.apr ? Math.round(100 * gApr / tot.apr) : 0) + '% tổng đã duyệt</div></div>'
       + '<div class="num"><b>' + short(gApr) + ' ₫</b><div class="note">đã duyệt</div></div></div>'
       + '<div class="ovk"><div><span>Đã duyệt</span><b>' + short(gApr) + '</b></div><div><span>Thực tế (dòng đã nhập)</span><b>' + short(gAct) + '</b><i class="' + (gAct > gActApr ? 'up' : 'dn') + '">' + varTxt(gAct, gActApr) + '</i></div>'
       + '<div><span>Đang chờ duyệt</span><b>' + short(gWait) + '</b></div><div><span>Quá hạn chưa có thực tế</span><b' + (gLate ? ' style="color:var(--bad)"' : '') + '>' + gLate + ' dòng</b></div></div>'
@@ -367,6 +369,38 @@ function overviewRender() {
   });
   h += '<p class="note">“Thực tế” và “Chênh” chỉ tính các dòng đã nhập số thực tế (cột V); “Quá hạn” = dòng đã duyệt, qua ngày cần mà chưa có thực tế. Bấm 🧾 Thực tế để xem chi tiết từng chứng từ.</p>';
   document.getElementById('main').innerHTML = h + '<div class="spacer"></div></section>';
+}
+// Biểu đồ tổng quan: so sánh nhóm · theo tháng (chồng theo nhóm) · theo loại chi phí
+function ovCharts(G, gOrder, rows, R) {
+  var T = { apr: 0, act: 0, actApr: 0, wait: 0, late: 0 };
+  gOrder.forEach(function (g) { ['apr', 'act', 'actApr', 'wait', 'late'].forEach(function (f) { T[f] += gSum(G[g], f); }); });
+  var band = '<div class="ovband">' + [['Đã duyệt', short(T.apr) + ' ₫', gOrder.length + ' nhóm'], ['Thực tế (dòng đã nhập)', short(T.act) + ' ₫', T.actApr ? varTxt(T.act, T.actApr) + ' so với duyệt' : ''],
+    ['Đang chờ duyệt', short(T.wait) + ' ₫', ''], ['Quá hạn chưa có thực tế', T.late + ' dòng', '']].map(function (k, i) {
+    return '<div><small>' + k[0] + '</small><b' + (i === 3 && T.late ? ' style="color:var(--bad)"' : '') + '>' + k[1] + '</b><span>' + esc(k[2]) + '</span></div>'; }).join('') + '</div>';
+  var cmp = chHBars(gOrder.map(function (g, i) { var a = gSum(G[g], 'apr'), w = gSum(G[g], 'wait');
+    return { label: 'Nhóm ' + g, sub: G[g].order.length + ' thành viên · ' + (T.apr ? Math.round(100 * a / T.apr) : 0) + '% đã duyệt', vals: [a, w], right: short(a), rsub: w ? '+ ' + short(w) + ' chờ' : '',
+      click: "document.getElementById('ovg" + i + "').scrollIntoView({behavior:'smooth',block:'start'})" }; }),
+    [{ name: 'Đã duyệt', color: '#35506B' }, { name: 'Đang chờ', color: '#9DBCDB' }], { fmt: short });
+  var codes = {}; rows.forEach(function (l) { if (l.stage === 'dir') codes[l.code] = (codes[l.code] || 0) + (l.apr || l.est); });
+  var ck = Object.keys(codes).sort(function (a, b) { return codes[b] - codes[a]; }), top = ck.slice(0, 8), other = ck.slice(8).reduce(function (s, c) { return s + codes[c]; }, 0);
+  var cl = top.map(function (c) { return { label: EXP_CODE[c] || ('Mã ' + c), sub: 'Mã ' + c, vals: [codes[c]], right: short(codes[c]), rsub: T.apr ? Math.round(100 * codes[c] / T.apr) + '%' : '' }; });
+  if (other) cl.push({ label: 'Các loại khác', sub: (ck.length - 8) + ' mã', vals: [other], right: short(other), rsub: T.apr ? Math.round(100 * other / T.apr) + '%' : '' });
+  var byCode = cl.length ? chHBars(cl, [{ name: 'Đã duyệt', color: '#5B87B8' }], { fmt: short }) : '<p class="note">Chưa có khoản nào được Director duyệt.</p>';
+  // theo tháng, chồng theo nhóm (tối đa 6 nhóm, còn lại gộp "Khác")
+  var ms = {}; rows.forEach(function (l) { if (/^\d{6}$/.test(l.month)) ms[l.month] = 1; }); ms = Object.keys(ms).sort();
+  var src = rows, note = esc(R[2]);
+  if (ms.length < 2) { var f = fyStart(0) + '09', t = (fyStart(0) + 1) + '08'; src = actRows().filter(function (l) { return l.month >= f && l.month <= t && (isDir() || G[hodName(l.hod)]); });
+    ms = {}; src.forEach(function (l) { if (/^\d{6}$/.test(l.month)) ms[l.month] = 1; }); ms = Object.keys(ms).sort(); note = 'cả kỳ ' + (fyStart(0) - 1958) + ' để thấy xu hướng'; }
+  var gs = gOrder.slice(0, 6), cols = CH_SER.slice(0, 6), ser = gs.map(function (g, i) { return { name: 'Nhóm ' + g, color: cols[i], vals: ms.map(function () { return 0; }) }; });
+  var oth = { name: 'Khác', color: '#DDE3EA', vals: ms.map(function () { return 0; }) };
+  src.forEach(function (l) { if (l.stage !== 'dir') return; var i = ms.indexOf(l.month); if (i < 0) return; var k = gs.indexOf(hodName(l.hod)), v = l.apr || l.est; (k >= 0 ? ser[k] : oth).vals[i] += v; });
+  if (oth.vals.some(Boolean)) ser.push(oth);
+  var cur = ymNow(0), monthly = ms.length ? chCols(ms.map(function (m) { return { label: m.slice(4) + '/' + m.slice(2, 4), hi: m === cur, click: "ovPick('one','" + m + "')", tip: 'Xem riêng tháng ' + mLabel(m) }; }), ser, { stack: true, fmt: short, h: 190 })
+    + chLeg(ser.map(function (x) { return [x.color, x.name]; })) : '<p class="note">Chưa có dữ liệu theo tháng.</p>';
+  return band + '<div class="two" style="margin-bottom:6px"><div class="chp">' + chHead('So sánh các nhóm', '₫ · đã duyệt + đang chờ · bấm nhóm để xem thành viên') + cmp + chLeg([['#35506B', 'Đã duyệt'], ['#9DBCDB', 'Đang chờ duyệt']]) + '</div>'
+    + '<div class="chp">' + chHead('Theo loại chi phí', '₫ · đã duyệt · top 8') + byCode + '</div></div>'
+    + '<div class="chp">' + chHead('Đã duyệt theo tháng, chia theo nhóm', note + ' · bấm cột để xem riêng tháng') + monthly + '</div>'
+    + '<div class="chh" style="margin-top:8px"><b>Chi tiết từng nhóm</b><span>bấm một thành viên để xem từng khoản chi</span></div>';
 }
 function ovSel(which, lb, v) {
   var ms = ovMonths();

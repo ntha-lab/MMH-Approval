@@ -104,6 +104,8 @@ app/index.html          giao diện
 app/data.js             backend dùng, cột, trạng thái, logic đọc/duyệt/gửi mail
 app/team.js             HOD duyệt · PO của tôi · Đề xuất PO · Người dùng
 app/budget.js           💰 Ngân sách (Báo cáo Budget vs F/A, Nhập Forecast, giải thích) · 📈 P&L
+app/charts.js           Biểu đồ HTML/CSS theo MMH Brand (cột, thanh ngang, gap hai phía, thẻ Kỳ/Luỹ kế)
+app/logo.png            Logo MANI (navbar + footer)
 app/config.js           MMH_API_URL — link /exec của cổng chung
 app/manifest.webmanifest, sw.js, icon-*.png   để cài lên điện thoại
 .github/workflows/pages.yml   tự đưa app/ lên GitHub Pages khi main thay đổi
