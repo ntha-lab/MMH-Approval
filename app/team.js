@@ -4,7 +4,7 @@
 // Dùng chung tiện ích của index.html (esc, toast, vnd, short, col, ini, store, PAGE …).
 // ============================================================
 var TEAM = null, TEAM_STALE = false, PO = null, PO_RID = '', HODSEL = {};
-var TEAM_PAGES = { hod: 1, mine: 1, po: 1, users: 1, actual: 1, overview: 1 }, ACTF = 'over', ACTPIC = '', ACTOPEN = {}, OVP = 'fy', OVFROM = '', OVTO = '', OVOPEN = {};
+var TEAM_PAGES = { hod: 1, mine: 1, po: 1, users: 1, actual: 1, overview: 1, budget: 1, pl: 1 }, ACTF = 'over', ACTPIC = '', ACTOPEN = {}, OVP = 'fy', OVFROM = '', OVTO = '', OVOPEN = {};
 
 function isDir() { return !!(ME && ME.full); }
 function navHtml() {
@@ -13,6 +13,8 @@ function navHtml() {
   var items = isDir()
     ? [['inbox', '👑 Director duyệt', DATA && DATA.pending ? DATA.pending.length : ''], ['hod', '🧑‍💼 HOD duyệt', nDocs || ''], ['actual', '🧾 Thực tế', nAct() || ''], ['overview', '📊 Tổng quan', ''], ['mine', '📄 PO của tôi', ''], ['po', '＋ Đề xuất PO', ''], ['users', '👥 Người dùng', '']]
     : [['hod', '🧑‍💼 Chờ tôi duyệt', nDocs || ''], ['actual', '🧾 Thực tế', nAct() || ''], ['overview', '📊 Tổng quan', ''], ['mine', '📄 PO của tôi', ''], ['po', '＋ Đề xuất PO', '']];
+  var bn = typeof budgetNav === 'function' ? budgetNav() : [], at = items.map(function (i) { return i[0]; }).indexOf('overview') + 1;
+  items = items.slice(0, at).concat(bn, items.slice(at));
   return '<div class="wrap nav">' + items.map(function (i) {
     return '<button class="' + (PAGE === i[0] || (i[0] === 'inbox' && PAGE === 'rules') ? 'on' : '') + '" onclick="go(\'' + i[0] + '\')">' + i[1] + (i[2] !== '' ? '<b>' + i[2] + '</b>' : '') + '</button>';
   }).join('') + '<span class="me">' + esc(ME.name || ME.pic || '') + ' · ' + (isDir() ? 'Director' : 'HOD') + '</span></div>';
@@ -23,6 +25,7 @@ function go(p) {
   if (p === 'rules') { rulesView(); return; }
   PAGE = p; paintNav(); document.getElementById('bulk').hidden = true;
   if (p === 'hod' || p === 'mine' || p === 'actual' || p === 'overview') teamLoad(); else if (p === 'po') poView(); else if (p === 'users') usersView();
+  else if (p === 'budget') budgetView(); else if (p === 'pl') plView();
 }
 
 // ---------- dữ liệu HOD / PO của tôi ----------

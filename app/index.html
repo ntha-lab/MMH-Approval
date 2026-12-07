@@ -13,9 +13,10 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="config.js?v=32"></script>
-<script src="data.js?v=32"></script>
-<script src="team.js?v=32"></script>
+<script src="config.js?v=33"></script>
+<script src="data.js?v=33"></script>
+<script src="team.js?v=33"></script>
+<script src="budget.js?v=33"></script>
 <style>
 :root{
   --bg:#f3f5f8;--card:#fff;--ink:#0f1b2d;--mute:#5d6b7e;--line:#e3e8ef;--soft:#f7f9fb;
@@ -330,14 +331,14 @@ function setup(err){
     +'<label for="k">Mã truy cập <span class="note">(mã chung của Director hoặc mã cá nhân được cấp)</span></label><input id="k" type="password" autocomplete="current-password" value="'+esc(store('mmh_key'))+'">'
     +'<button class="bb" type="submit">Lưu và mở</button></form>';
 }
-function saveSetup(e){e.preventDefault();forgetMe();DATA=null;TEAM=null;PAGE='inbox';store('mmh_api',document.getElementById('u').value.trim());store('mmh_key',document.getElementById('k').value.trim());load();}
+function saveSetup(e){e.preventDefault();forgetMe();DATA=null;TEAM=null;BME=null;BREP={};BFC={};PLD=null;BFILE='';PAGE='inbox';store('mmh_api',document.getElementById('u').value.trim());store('mmh_key',document.getElementById('k').value.trim());load();}
 
 /* ---------- load ---------- */
 function load(){
   if(!apiUrl()||!store('mmh_key')){setup();return;}
   if(!ME)ME=cachedMe();
   if(ME)roleUi();
-  getMe().then(function(m){roleUi();
+  getMe().then(function(m){roleUi();budgetInit();
     if(!m.full&&(!TEAM_PAGES[PAGE]||PAGE==='users'))PAGE='hod';
     if(TEAM_PAGES[PAGE])go(PAGE);else loadInbox();
   }).catch(function(e){var m=e.message||String(e);if(/mã truy cập|APP_KEY|fetch|JSON/i.test(m))setup('Không kết nối được: '+m);else toast(m,true);});

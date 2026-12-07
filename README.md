@@ -63,6 +63,19 @@ App tự đối chiếu ngầm và **chỉ đưa ra điểm bất thường**: �
 - **Tổng quan**: theo nhóm HOD → thành viên: đã duyệt, thực tế, chênh lệch, đang chờ duyệt, quá hạn, loại chi phí nhiều nhất;
   chọn tháng này / tháng trước / quý / năm tài chính / 13 tháng (theo tháng ghi nhận AM).
 
+## 💰 Ngân sách · 📈 P&L (MMH Budget FY68)
+Theo MMH-SOP-012. Thiết kế đầy đủ ở repo **MMH-BUDGET** (private). App chỉ gọi cổng chung theo backend key, không chứa ID file.
+- **Quyền** (tab `Quyen ngan sach` của Sheet định mức — cổng chung tự lọc): Budget Owner chỉ thấy **file mình**;
+  chỉ General Director và Back Office Manager thấy **MMH BUDGET (tổng)** và **P&L**. Không có dòng trong tab = không thấy menu Ngân sách.
+- **Báo cáo Budget vs F/A** (tab `Report`): theo tháng · quý · nửa năm · cả kỳ · lũy kế; Management type → Expense type → từng tháng;
+  F/A = Actual tháng đã qua, = Forecast tháng này & tới; Gap = F/A − Budget. Dòng **gap > 10% và > 500 USD** chưa giải thích → ⚠;
+  Owner **ghi giải thích** ngay trên app (cột N tab Report của file phòng ban). "Chi tiết" = Budget / Forecast / Actual (Bravo) / Approval (PO) Detail.
+- **Nhập Forecast** (tab `Forecast`, tháng hiện tại & các tháng tới): sửa số tiền nội tệ, tỷ giá, nội dung → **Lưu Forecast** ghi thẳng vào Sheet;
+  tháng đã qua và ô công thức không sửa được. File tổng chỉ để xem.
+- Nhắc kỳ: **ngày 7** giải trình Actual tháng trước + Forecast tháng này · **ngày 25** review lại Forecast tháng này.
+- **P&L** (tab `MMH P&L Detail`, K USD): 9 chỉ tiêu, Budget / F/A / Gap / % DS / **FY67 cùng kỳ** / YoY; xem theo chỉ tiêu hoặc theo tháng;
+  bấm SG&A → sang Ngân sách (file tổng).
+
 ## Số trên biểu tượng app & thông báo
 - Số đề xuất chờ duyệt hiện trên tiêu đề tab và trên biểu tượng app đã cài/ghim (máy tính Chrome/Edge; iPhone cần bật 🔔).
 - App tự kiểm tra lại mỗi 5 phút khi đang mở; có đề xuất mới thì hiện thông báo (bấm 🔔 để cho phép).
@@ -90,6 +103,7 @@ Làm **đúng như script gốc** của file "FY67 Expenses Approval" (logic b�
 app/index.html          giao diện
 app/data.js             backend dùng, cột, trạng thái, logic đọc/duyệt/gửi mail
 app/team.js             HOD duyệt · PO của tôi · Đề xuất PO · Người dùng
+app/budget.js           💰 Ngân sách (Báo cáo Budget vs F/A, Nhập Forecast, giải thích) · 📈 P&L
 app/config.js           MMH_API_URL — link /exec của cổng chung
 app/manifest.webmanifest, sw.js, icon-*.png   để cài lên điện thoại
 .github/workflows/pages.yml   tự đưa app/ lên GitHub Pages khi main thay đổi

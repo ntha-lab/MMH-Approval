@@ -85,7 +85,7 @@ function store(k, v) { try { if (v === undefined) return localStorage.getItem(k)
 function apiUrl() { return store('mmh_api') || window.MMH_API_URL || ''; }
 // Gọi cổng chung. Tối đa GW_MAX lệnh chạy cùng lúc (Google chặn khi quá nhiều kết nối đồng thời → "Failed to fetch").
 // Lệnh chỉ ĐỌC tự thử lại khi mất kết nối / cổng quá tải; lệnh ghi / gửi mail KHÔNG thử lại (tránh ghi trùng).
-const GW_MAX = 4, GW_READ = ['me', 'backends', 'tabs', 'read', 'rows', 'find', 'formulas', 'profiles', 'xInbox', 'xRefs', 'xPoInfo', 'usersReload'];
+const GW_MAX = 4, GW_READ = ['me', 'backends', 'tabs', 'read', 'rows', 'find', 'formulas', 'profiles', 'xInbox', 'xRefs', 'xPoInfo', 'usersReload', 'xBudgetMe', 'xBudgetReport', 'xBudgetRow', 'xBudgetForecast', 'xPL'];
 let gwRunning = 0; const gwQueue = [];
 function gwSlot() { return new Promise(res => { if (gwRunning < GW_MAX) { gwRunning++; res(); } else gwQueue.push(res); }); }
 function gwDone() { const n = gwQueue.shift(); if (n) n(); else gwRunning--; }
@@ -135,7 +135,7 @@ async function getMe(force) {
   try { localStorage.setItem('mmh_me', JSON.stringify(ME)); } catch (e) {}
   return ME;
 }
-function forgetMe() { ME = null; try { localStorage.removeItem('mmh_me'); localStorage.removeItem('mmh_inbox'); localStorage.removeItem('mmh_team'); } catch (e) {} }
+function forgetMe() { ME = null; try { localStorage.removeItem('mmh_me'); localStorage.removeItem('mmh_inbox'); localStorage.removeItem('mmh_team'); localStorage.removeItem('mmh_bme'); } catch (e) {} }
 // HOD duyệt & đề xuất PO (cổng làm đúng như script gốc của file chi phí)
 // Đọc SONG SONG: mỗi file chi phí 1 lần gọi (cùng lúc) + 1 lần gọi dữ liệu rà soát (định mức, chuyến công tác)
 async function teamInbox() {
