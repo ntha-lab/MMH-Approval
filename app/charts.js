@@ -60,7 +60,37 @@ function chTx(c) { return ['#35506B', '#5B87B8', '#7FA3CB', '#2C4A5E', '#4E9A78'
     + '.mch button i{width:8px;height:8px;border-radius:50%;flex:none}.mch button.on{background:#5B87B8;border-color:#5B87B8;color:#fff}.mch button.fc{border-style:dashed}'
     + '.mlg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--mute);margin:0 0 14px}.mlg i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}'
     // dải tóm tắt
-    + '.sumb{background:#EAF1F8;border-left:4px solid #35506B;padding:10px 14px;margin:0 0 16px;font-size:13.5px;color:#2C3A48;border-radius:0 8px 8px 0}.sumb b{color:#22384F}';
+    + '.sumb{background:#EAF1F8;border-left:4px solid #35506B;padding:10px 14px;margin:0 0 16px;font-size:13.5px;color:#2C3A48;border-radius:0 8px 8px 0}.sumb b{color:#22384F}'
+    // khung đôi Kỳ chọn | Lũy kế (cách trình bày Turnover)
+    + '.sp2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin:0 0 14px;align-items:stretch}@media(max-width:1080px){.sp2{grid-template-columns:minmax(0,1fr)}}'
+    + '.sph{background:#fff;border:1px solid #DDE3EA;border-radius:12px;overflow:hidden;min-width:0;display:flex;flex-direction:column}'
+    + '.sph>.hh{display:flex;align-items:center;gap:10px;padding:8px 14px;font-size:13.5px;font-weight:700;color:#22384F;background:#EAF1F8;border-bottom:1px solid #C8DCEF}'
+    + '.sph.c>.hh{background:#35506B;color:#fff;border-bottom-color:#35506B}.sph>.hh .tg{font-size:10.5px;font-weight:800;letter-spacing:.07em;padding:1px 8px;border-radius:4px;background:#fff;color:#5B87B8}.sph.c>.hh .tg{color:#35506B}'
+    + '.sph>.bd{padding:12px 14px;flex:1}.sph>.bd.np{padding:0}.sph .tbx{border:0;border-radius:0}'
+    + '.crd{background:#fff;border:1px solid #DDE3EA;border-radius:12px;margin:0 0 14px;overflow:hidden}.crd>.ch{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid #DDE3EA}'
+    + '.crd>.ch b{font-size:12.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#22384F}.crd>.ch span{font-size:12px;color:var(--mute)}.crd>.ch .sp{flex:1}.crd>.sp2{padding:12px;margin:0;background:#F3F5F8}.crd>.cbd{padding:12px 14px}'
+    // thẻ outlook
+    + '.olk{display:grid;grid-template-columns:minmax(0,1.35fr) repeat(3,minmax(0,1fr));gap:4px 14px;align-items:end}'
+    + '.olk .lb{font-size:10.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--mute);margin-bottom:3px;line-height:1.25}'
+    + '.olk .big{font-size:30px;font-weight:700;color:#22384F;line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap}.olk .big small{display:block;font-size:12.5px;font-weight:600;color:var(--mute);margin-top:3px}'
+    + '.olk .sm{border-left:1px solid #DDE3EA;padding-left:12px;min-width:0}.olk .sm .v{font-size:20px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}.olk .sm .s{font-size:11.5px;color:var(--mute);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.olk .bar{grid-column:1/-1;margin-top:16px}.olk .trk{position:relative;height:12px;background:#EEF1F5;border-radius:6px}.olk .trk i{position:absolute;top:0;bottom:0;border-radius:6px}'
+    + '.olk .trk i.f{background:repeating-linear-gradient(135deg,#5B87B8 0 3px,transparent 3px 7px);box-shadow:inset 0 0 0 1.5px #5B87B8;opacity:.7}'
+    + '.olk .trk b{position:absolute;top:-5px;bottom:-5px;width:2px;background:#22384F;transform:translateX(-1px)}.olk .trk b span{position:absolute;bottom:100%;right:0;font-size:10px;font-weight:800;color:#22384F;white-space:nowrap}'
+    + '.olk .lg{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;color:var(--mute);margin-top:6px}.olk .lg b{color:#22384F}.olk .lg .r{margin-left:auto}'
+    + '.olk .lg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:#5B87B8}.olk .lg i.f{background:repeating-linear-gradient(135deg,#5B87B8 0 2px,transparent 2px 4px);box-shadow:inset 0 0 0 1px #5B87B8}'
+    + '@media(max-width:640px){.olk{grid-template-columns:1fr 1fr 1fr}.olk>div:first-child{grid-column:1/-1}.olk>div:nth-child(2){border-left:0;padding-left:0}.olk .big{font-size:26px}.olk .lg .r{margin-left:0}}'
+    // cầu nối (waterfall)
+    + '.brg{display:flex;gap:6px;align-items:stretch;padding-top:4px}.brc{flex:1;min-width:0;display:flex;flex-direction:column}'
+    + '.brc .ba{position:relative;height:var(--h,190px);border-bottom:1px solid #DDE3EA}.brc .ba i{position:absolute;left:18%;right:18%;border-radius:3px}'
+    + '.brc .ba em{position:absolute;left:-4px;right:-4px;text-align:center;font-size:11px;font-weight:700;font-style:normal;white-space:nowrap;font-variant-numeric:tabular-nums}'
+    + '.brc .ba s{position:absolute;left:50%;width:calc(100% + 6px);border-top:1px dashed #9AA8B6;text-decoration:none}.brc .ba u{position:absolute;left:0;right:-6px;border-top:1px solid #9AA8B6}'
+    + '.brc .bl{text-align:center;font-size:11.5px;color:var(--mute);padding:5px 0 0;line-height:1.25;overflow-wrap:anywhere}.brc.t .bl{color:#22384F;font-weight:700}'
+    + '.brs{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:#2C3A48;margin:0 0 8px}.brs .ax{color:var(--mute);font-size:11.5px}'
+    + '@media(max-width:600px){.brg{gap:2px}.brc .ba s{width:calc(100% + 2px)}.brc .ba em{font-size:9px;left:-2px;right:-2px}.brc .bl{font-size:9.5px}}'
+    // ô key message
+    + '.keyb{background:#EAF1F8;border-left:4px solid #35506B;border-radius:0 10px 10px 0;padding:10px 16px;margin:0 0 14px;font-size:14px;line-height:1.6;color:#2C3A48}.keyb b{color:#22384F}.keyb .w{color:#C2605C;font-weight:700}'
+    + '.nline{font-size:12px;color:var(--mute);line-height:1.6;margin:6px 0 0}';
   document.head.appendChild(css);
 })();
 
@@ -133,3 +163,47 @@ function chKCard(k) {
     + '<div class="pf"><span>' + (k.foot || '') + '</span><span>' + (k.footR || '') + '</span></div></div>';
 }
 function kfmt(n) { n = n || 0; var a = Math.abs(n), s = n < 0 ? '−' : ''; return a >= 1e6 ? s + (a / 1e6).toFixed(2) + 'M' : a >= 1e4 ? s + Math.round(a / 1e3) + 'K' : a >= 1e3 ? s + (a / 1e3).toFixed(1) + 'K' : s + Math.round(a); }
+
+// Hai nửa: trái = kỳ chọn (tag THÁNG/QUÝ/KỲ GỘP), phải = LŨY KẾ. np: thân không đệm (bảng)
+function chSplit(sTag, sHead, sBody, cHead, cBody, np) {
+  return '<div class="sp2"><div class="sph s"><div class="hh"><span class="tg">' + esc(sTag) + '</span>' + sHead + '</div><div class="bd' + (np ? ' np' : '') + '">' + sBody + '</div></div>'
+    + '<div class="sph c"><div class="hh"><span class="tg">LŨY KẾ</span>' + cHead + '</div><div class="bd' + (np ? ' np' : '') + '">' + cBody + '</div></div></div>';
+}
+// Thẻ outlook: F/A trên Budget · Gap (% + tiền) · 2 ô phụ · 1 thanh (Actual đặc + Forecast gạch chéo + vạch Budget)
+// o: {label, val, of, gc, gapPct, gapTxt, c3l, c3v, c3s, c4l, c4v, c4s, fa, act, bud, nA, nAll, fmt, foot}
+function chOutlook(o) {
+  var fmt = o.fmt || function (v) { return String(Math.round(v)); };
+  var fa = Math.max(0, o.fa || 0), a = Math.max(0, Math.min(fa, o.act || 0)), f = fa - a, sc = Math.max(fa, o.bud || 0) || 1;
+  var leg = o.nA === 0 ? '<span><i class="f"></i>Toàn bộ Forecast · chưa có tháng khóa sổ</span>'
+    : o.nA === o.nAll ? '<span><i></i>Toàn bộ Actual · ' + o.nAll + ' tháng đã khóa sổ</span>'
+    : '<span><i></i>Actual <b>' + fmt(o.act || 0) + '</b> · ' + o.nA + '/' + o.nAll + ' tháng</span><span><i class="f"></i>Forecast <b>' + fmt((o.fa || 0) - (o.act || 0)) + '</b></span>';
+  return '<div class="olk"><div><div class="lb">' + esc(o.label) + '</div><div class="big">' + o.val + '<small>' + o.of + '</small></div></div>'
+    + '<div class="sm"><div class="lb">Gap vs Budget</div><div class="v" style="color:' + o.gc + '">' + o.gapPct + '</div><div class="s" style="color:' + o.gc + ';font-weight:700">' + o.gapTxt + '</div></div>'
+    + '<div class="sm"><div class="lb">' + esc(o.c3l) + '</div><div class="v">' + o.c3v + '</div><div class="s">' + o.c3s + '</div></div>'
+    + '<div class="sm"><div class="lb">' + esc(o.c4l) + '</div><div class="v" style="color:#22384F">' + o.c4v + '</div><div class="s">' + o.c4s + '</div></div>'
+    + '<div class="bar"><div class="trk">' + (a ? '<i style="left:0;width:' + (a / sc * 100).toFixed(2) + '%;background:#5B87B8"></i>' : '')
+    + (f > 0 ? '<i class="f" style="left:' + (a / sc * 100).toFixed(2) + '%;width:' + (f / sc * 100).toFixed(2) + '%"></i>' : '')
+    + (o.bud > 0 ? '<b style="left:' + Math.min(100, o.bud / sc * 100).toFixed(2) + '%"><span>Budget</span></b>' : '') + '</div></div>'
+    + '<div class="lg">' + leg + (o.foot ? '<span class="r">' + o.foot + '</span>' : '') + '</div></div>';
+}
+// Cầu nối Budget → các bước → F/A. steps: [{label, v, tot:true|false, good, tip}] (tổng = mức tuyệt đối, bước = chênh lệch)
+function chBridge(steps, o) {
+  o = o || {}; var fmt = o.fmt || function (v) { return String(Math.round(v)); }, run = 0, lv = [];
+  steps.forEach(function (s) { var a = s.tot ? 0 : run, b = s.tot ? s.v : run + s.v; run = b; lv.push([a, b]); });
+  var vals = []; lv.forEach(function (x, i) { if (!steps[i].tot) vals.push(x[0]); vals.push(x[1]); });
+  var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), y0 = Math.min(0, lo), y1 = Math.max(0, hi), zoom = 0;
+  if (lo > 0 && hi - lo < 0.35 * hi) { var sp = Math.max(hi - lo, hi * 0.02), st = Math.pow(10, Math.floor(Math.log10(sp))); if (sp / st < 2) st /= 2; y0 = zoom = Math.max(0, Math.floor((lo - sp * 0.6) / st) * st); }
+  y1 = y1 + (y1 - y0) * 0.14; var R = (y1 - y0) || 1, P = function (v) { return ((v - y0) / R * 100); };
+  var html = '<div class="brg" style="--h:' + (o.h || 190) + 'px">' + steps.map(function (s, i) {
+    var a = lv[i][0], b = lv[i][1]; if (s.tot) a = Math.max(a, y0);
+    var bot = P(Math.min(a, b)), top = P(Math.max(a, b)), col = s.tot ? (i ? '#35506B' : '#9DBCDB') : (s.good ? CH_GOOD : CH_BAD);
+    var txt = s.tot ? fmt(s.v) : (s.v > 0 ? '+' : s.v < 0 ? '−' : '') + fmt(Math.abs(s.v)), tc = s.tot ? '#22384F' : (s.good ? '#2F6B50' : '#A33F3C');
+    var em = b < 0 && s.tot ? 'top:' + (100 - bot + 1).toFixed(1) + '%' : 'bottom:' + (top + 1).toFixed(1) + '%';
+    return '<div class="brc' + (s.tot ? ' t' : '') + '" title="' + esc(s.tip || (s.label + ': ' + txt)) + '"><div class="ba">'
+      + (y0 < 0 ? '<u style="bottom:' + P(0).toFixed(2) + '%"></u>' : '')
+      + (i < steps.length - 1 ? '<s style="bottom:' + P(b).toFixed(2) + '%"></s>' : '')
+      + '<i style="bottom:' + bot.toFixed(2) + '%;height:' + Math.max(0.6, top - bot).toFixed(2) + '%;background:' + col + '"></i>'
+      + '<em style="' + em + ';color:' + tc + '">' + txt + '</em></div><div class="bl">' + esc(s.label) + '</div></div>';
+  }).join('') + '</div>';
+  return html + (zoom ? '<div class="nline" style="text-align:right">trục bắt đầu từ ' + fmt(zoom) + '</div>' : '');
+}
