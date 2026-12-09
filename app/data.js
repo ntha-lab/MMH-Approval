@@ -135,7 +135,7 @@ async function getMe(force) {
   try { localStorage.setItem('mmh_me', JSON.stringify(ME)); } catch (e) {}
   return ME;
 }
-function forgetMe() { ME = null; try { localStorage.removeItem('mmh_me'); localStorage.removeItem('mmh_inbox'); localStorage.removeItem('mmh_team'); localStorage.removeItem('mmh_bme'); } catch (e) {} }
+function forgetMe() { ME = null; META_AT = 0; REVIEW_C = null; try { localStorage.removeItem('mmh_pl'); localStorage.removeItem('mmh_me'); localStorage.removeItem('mmh_inbox'); localStorage.removeItem('mmh_team'); localStorage.removeItem('mmh_bme'); } catch (e) {} }
 // HOD duyệt & đề xuất PO (cổng làm đúng như script gốc của file chi phí)
 // Đọc SONG SONG: mỗi file chi phí 1 lần gọi (cùng lúc) + 1 lần gọi dữ liệu rà soát (định mức, chuyến công tác)
 async function teamInbox() {
@@ -892,7 +892,7 @@ function reviewItem(x, H, trips, pendAll) {
   const lv = C.some(c => c.lv === 'high') ? 'high' : C.some(c => c.lv === 'mid') ? 'mid' : 'low';
   return { lv, refs: refs.filter(r => r.flag).map(r => Object.assign(r, { items: r.items.slice(0, 3) })), checks: C.sort((a, b) => ({ high: 0, mid: 1, info: 2, ok: 3 }[a.lv] - { high: 0, mid: 1, info: 2, ok: 3 }[b.lv])) };
 }
-async function reviewInbox(data) {
+async function reviewInbox(data, force) {
   const P = data.pending.filter(x => x.source === 'expense' && x.rv); if (!P.length) return data;
   const c = CFG.expense.col, t = CFG.trip, s = CFG.expense;
   // lịch sử đã duyệt của TẤT CẢ file chi phí (chỉ lấy tới cột AK cho nhẹ) — để tìm khoản tương tự & trùng lặp giữa các file
@@ -901,12 +901,18 @@ async function reviewInbox(data) {
     sets: [{ name: 'hist', col: c.DIR, values: ['approved'], last: 400 }] }))
     .concat([{ action: 'find', backend: t.backend, tab: t.tab, firstRow: t.first, lastCol: t.last, nonEmpty: [t.col.NO, t.col.PIC],
       sets: [{ name: 'all', col: t.col.NO, prefix: ['1', '2', '3', '4', '5', '6', '7', '8', '9'], last: 500 }] }]);
-  const refsP = gw('xRefs').then(r => { PARTNERS = parsePartners(r.partners, r.partnerKeys); }).catch(() => {});
-  const res = await gwAll(reqs);
-  await refsP;
-  let HA = [];
-  backends.forEach((b, i) => { if (res[i].ok) HA = HA.concat(histLines(b, res[i].data.sets.hist)); });
-  const tr = res[backends.length], trips = tr.ok ? tripList(tr.data.sets.all) : null;
+  // lịch sử đã duyệt + chuyến công tác: dùng lại trong 10 phút (sau khi duyệt / Làm mới thì đọc lại)
+  const ck = backends.join(','), C = !force && REVIEW_C && REVIEW_C.k === ck && Date.now() - REVIEW_C.at < 10 * 60 * 1000 ? REVIEW_C : null;
+  let HA = [], trips = null;
+  if (C) { HA = C.HA; trips = C.trips; }
+  else {
+    const refsP = gw('xRefs').then(r => { PARTNERS = parsePartners(r.partners, r.partnerKeys); }).catch(() => {});
+    const res = await gwAll(reqs);
+    await refsP;
+    backends.forEach((b, i) => { if (res[i].ok) HA = HA.concat(histLines(b, res[i].data.sets.hist)); });
+    const tr = res[backends.length]; trips = tr.ok ? tripList(tr.data.sets.all) : null;
+    if (res.every(r => r.ok)) REVIEW_C = { k: ck, at: Date.now(), HA, trips };
+  }
   const pendAll = [];
   P.forEach(x => x.rv.lines.forEach(l => pendAll.push({ doc: x.no, pending: true, date: parseDMY(x.rv.date), desc: l.desc, amt: l.approved, cur: l.cur })));
   P.forEach(x => { try { x.review = reviewItem(x, HA, trips, pendAll); } catch (e) { x.review = { lv: 'low', checks: [{ lv: 'info', t: 'Không rà soát được', d: e.message }] }; } });
@@ -1040,21 +1046,27 @@ function expenseKeys() {
   let k = []; try { k = JSON.parse(localStorage.getItem('mmh_exp_keys') || '[]'); } catch (e) {}
   return k.length ? k : CFG.expense.defaultBackends;
 }
-async function getInbox() {
+let META_AT = 0, REVIEW_C = null;
+async function getInbox(force) {
   const out = { user: Auth.email, canApprove: true,
     sources: [{ key: 'sample', label: CFG.sample.label }, { key: 'trip', label: CFG.trip.label }, { key: 'expense', label: CFG.expense.label }],
     pending: [], recent: [], errors: [] };
   let keys = expenseKeys();
   const run = async (expKeys, withBase) => {
-    const reqs = withBase ? [{ action: 'backends' }, rulesReq(), ranksReq(), classReq(), sampleInboxReq(), tripFindReq()] : [];
+    // danh sách backend, định mức, cấp bậc, phân loại ít đổi → chỉ đọc lại sau 10 phút hoặc khi bấm Làm mới
+    const meta = withBase && (force || !BACKENDS.length || Date.now() - META_AT > 10 * 60 * 1000);
+    const reqs = withBase ? (meta ? [{ action: 'backends' }, rulesReq(), ranksReq(), classReq()] : []).concat([sampleInboxReq(), tripFindReq()]) : [];
     const res = await gwAll(reqs.concat(expKeys.map(expenseInboxReq)));
     let i = 0;
     if (withBase) {
-      if (res[0].ok) BACKENDS = res[0].data;
-      if (res[1].ok) RULES = parseRules(res[1].data); else out.errors.push('Định mức chi phí: ' + res[1].error);
-      if (res[2].ok) RANKS = parseRanks(res[2].data);
-      CLASSES = res[3].ok ? parseClasses(res[3].data) : parseClasses(DEFAULT_CLASSES);
-      i = 4;
+      if (meta) {
+        if (res[0].ok) BACKENDS = res[0].data;
+        if (res[1].ok) RULES = parseRules(res[1].data); else out.errors.push('Định mức chi phí: ' + res[1].error);
+        if (res[2].ok) RANKS = parseRanks(res[2].data);
+        CLASSES = res[3].ok ? parseClasses(res[3].data) : parseClasses(DEFAULT_CLASSES);
+        if (res[0].ok && res[1].ok && res[2].ok) META_AT = Date.now();
+        i = 4;
+      }
       [['sample', sampleRead], ['trip', tripRead]].forEach(([key, fn]) => {
         const r0 = res[i++], src = out.sources.find(x => x.key === key);
         try { if (!r0.ok) throw new Error(r0.error); const r = fn(r0.data); out.pending.push(...r.pending); out.recent.push(...r.recent); if (r.info) src.info = r.info; }

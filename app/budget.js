@@ -80,9 +80,11 @@ function bgCanEdit() { return !!(BME && BME.edit && BFILE && BFILE !== 'budget')
 
 // ---------- quyền (gọi sau khi biết người dùng) ----------
 function cachedBme() { try { return JSON.parse(localStorage.getItem('mmh_bme') || 'null'); } catch (e) { return null; } }
-function budgetInit() {
+var BME_AT = 0;
+function budgetInit(force) {
   if (!BME) BME = cachedBme();
-  return gw('xBudgetMe').then(function (d) { BME = d; try { localStorage.setItem('mmh_bme', JSON.stringify(d)); } catch (e) {} paintNav(); return d; })
+  if (!force && BME && Date.now() - BME_AT < 10 * 60 * 1000) return Promise.resolve(BME);
+  return gw('xBudgetMe').then(function (d) { BME = d; BME_AT = Date.now(); try { localStorage.setItem('mmh_bme', JSON.stringify(d)); } catch (e) {} paintNav(); return d; })
     .catch(function () { BME = null; try { localStorage.removeItem('mmh_bme'); } catch (e) {} paintNav(); });   // cổng chưa có chức năng ngân sách → ẩn menu
 }
 function budgetNav() {

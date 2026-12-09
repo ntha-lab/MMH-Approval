@@ -29,11 +29,13 @@ var PL_COST = { '2': 1, '4': 1, '8': 1 };
 })();
 
 // ---------- dữ liệu ----------
-function plView() {
+function plView(force) {
   if (!BME || !BME.master) { if (!BME) { budgetInit().then(function () { if (BME && BME.master) plView(); else go('budget'); }); return; } go('budget'); return; }
+  if (!PLD) { try { PLD = JSON.parse(localStorage.getItem('mmh_pl') || 'null'); } catch (e) { PLD = null; } }
   if (PLD) plRender(); else document.getElementById('main').innerHTML = '<section class="team"><div class="loading">Đang đọc P&L FY68 và FY67…</div></section>';
+  if (!force && PLD && PLD.fresh && Date.now() - PLD.at < 120 * 1000) return;
   TEAM_STALE = true; sync();
-  gw('xPL').then(function (d) { PLD = d; TEAM_STALE = false; sync(); if (PAGE === 'pl') plRender(); if (d.errFY67) toast('P&L FY67: ' + d.errFY67, true); })
+  gw('xPL').then(function (d) { d.at = Date.now(); try { localStorage.setItem('mmh_pl', JSON.stringify(d)); } catch (e) {} d.fresh = 1; PLD = d; TEAM_STALE = false; sync(); if (PAGE === 'pl') plRender(); if (d.errFY67) toast('P&L FY67: ' + d.errFY67, true); })
     .catch(function (e) { TEAM_STALE = false; sync(); toast(e.message || String(e), true); });
 }
 function plFy() { return bgFyMonths(0); }
@@ -238,7 +240,7 @@ function plRender() {
   var X = plIx(), fy = plFy(), cur = plCur(), FYN = 'FY' + (fyStart(0) - 1958);
   var nA = fy.filter(function (m) { return m < cur; }).length;
   var h = '<section class="team"><div class="thead"><h2>P&L ' + FYN + '</h2><span class="note">K USD · Actual đã khóa sổ ' + nA + '/12 tháng · F/A = Actual với tháng đã khóa sổ, Forecast với tháng hiện tại và các tháng tới</span>'
-    + '<span style="flex:1"></span><button class="btn" onclick="plCsv()" title="Tải toàn bộ P&L ' + FYN + ' theo tháng (CSV)">⬇ CSV</button><button class="btn" onclick="plView()">↻ Làm mới</button></div>';
+    + '<span style="flex:1"></span><button class="btn" onclick="plCsv()" title="Tải toàn bộ P&L ' + FYN + ' theo tháng (CSV)">⬇ CSV</button><button class="btn" onclick="plView(true)">↻ Làm mới</button></div>';
   if (!X.lines.length) { document.getElementById('main').innerHTML = h + '<div class="empty"><b>Chưa đọc được dòng P&L nào</b></div></section>'; return; }
   if (!X.A[PLKPI]) PLKPI = X.lines[0].no;
   var s = plSel(), end = s[s.length - 1], cIdx = plIdx(end + 1), tag = plTag(s), sT = plSelLbl(s), cT = 'Lũy kế ' + plMon(0) + ' → ' + plMon(end);

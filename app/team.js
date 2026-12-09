@@ -33,12 +33,13 @@ function go(p) {
 }
 
 // ---------- dữ liệu HOD / PO của tôi ----------
-function teamLoad() {
+function teamLoad(force) {
   if (!TEAM) { TEAM = cachedTeam(); if (TEAM) { TEAM_STALE = true; teamRender(); } }
+  if (!force && TEAM && TEAM.fresh && Date.now() - TEAM.at < 90 * 1000) { TEAM_STALE = false; sync(); teamRender(); return Promise.resolve(); }
   if (!TEAM) document.getElementById('main').innerHTML = '<div class="loading">Đang đọc các file chi phí…</div>';
   TEAM_STALE = true; sync();
   return teamInbox().then(function (d) {
-    TEAM = d; TEAM_STALE = false; sync(); paintNav();
+    d.at = Date.now(); d.fresh = 1; TEAM = d; TEAM_STALE = false; sync(); paintNav();
     if (!isDir()) badge({ pending: docsOf(d.hod.filter(function (x) { return x.canHod; })).map(function (g) { return { source: 'expense', id: g.key, pic: g.pic, desc: g.lines[0].desc }; }) });
     if (PAGE === 'hod' || PAGE === 'mine' || PAGE === 'actual' || PAGE === 'overview') teamRender();
     if (d.errors && d.errors.length) toast('Không đọc được: ' + d.errors.join('; '), true);
@@ -57,7 +58,7 @@ function hodRender() {
   var docs = docsOf(TEAM.hod), mineDocs = docs.filter(function (d) { return d.canHod; }), other = docs.filter(function (d) { return !d.canHod; });
   var h = '<section class="team"><div class="thead"><h2>' + (isDir() ? 'Đề xuất chi phí đang chờ HOD' : 'Chi phí chờ tôi duyệt (HOD)') + '</h2>'
     + '<span class="note">' + mineDocs.length + ' chứng từ chờ bạn' + (isDir() ? ' · ' + other.length + ' chờ HOD khác' : '') + '</span>'
-    + '<button class="btn" onclick="teamLoad()">↻ Làm mới</button></div>'
+    + '<button class="btn" onclick="teamLoad(true)">↻ Làm mới</button></div>'
     + '<p class="help">Duyệt ở đây = bấm "Submit HOD Decisions" trên Sheet: ghi HOD Approval (AH), ghi chú (AI), số tiền duyệt (AJ) rồi gửi email cho Director (CC PIC). '
     + 'Từ chối: ghi lý do, mở khoá dòng để PIC sửa và đề xuất lại, gửi email cho PIC.</p>';
   if (!docs.length) h += '<div class="empty"><b>Không có chi phí nào chờ HOD duyệt 🎉</b></div>';
@@ -108,7 +109,7 @@ function hodAct(key, action, btn) {
   var bs = btn.parentNode.querySelectorAll('button'); bs.forEach(function (b) { b.disabled = true; }); btn.textContent = 'Đang xử lý…';
   hodDecide(d.backend, dec).then(function (r) {
     toast((r.approved ? '✅ Đã duyệt ' + r.approved + ' dòng. ' : '') + (r.rejected ? '❌ Đã từ chối ' + r.rejected + ' dòng. ' : '') + (r.skipped ? '\nℹ️ ' + r.skipped + ' dòng đã được xử lý trước đó.' : '') + (r.mail && r.mail.length ? '\n' + r.mail.join('\n') : ''), !r.approved && !r.rejected);
-    teamLoad();
+    teamLoad(true);
   }).catch(function (e) { bs.forEach(function (b) { b.disabled = false; }); btn.textContent = action === 'approve' ? '✓ Duyệt' : '✕ Từ chối'; toast(e.message || String(e), true); });
 }
 
@@ -116,7 +117,7 @@ function hodAct(key, action, btn) {
 function mineRender() {
   var docs = docsOf(TEAM.mine).reverse();
   var h = '<section class="team"><div class="thead"><h2>PO / Travel Bill của tôi</h2><span class="note">' + docs.length + ' chứng từ trong 4 tháng gần đây</span>'
-    + '<button class="btn" onclick="teamLoad()">↻ Làm mới</button><button class="btn pr" onclick="go(\'po\')">＋ Đề xuất PO</button></div>';
+    + '<button class="btn" onclick="teamLoad(true)">↻ Làm mới</button><button class="btn pr" onclick="go(\'po\')">＋ Đề xuất PO</button></div>';
   if (!docs.length) h += '<div class="empty"><b>Chưa có đề xuất nào</b>Bấm “＋ Đề xuất PO” để tạo mới.</div>';
   else h += '<div class="tbx"><table class="grid"><thead><tr><th>Chứng từ</th><th>Nội dung</th><th class="num">Số tiền</th><th>Tiến trình</th></tr></thead><tbody>'
     + docs.map(function (d) {
@@ -277,7 +278,7 @@ function actualRender() {
   var pics = {}; docs.forEach(function (d) { pics[d.pic] = 1; });
   var L = (ACTF === 'all' ? docs : cnt(ACTF)).filter(function (d) { return !ACTPIC || d.pic === ACTPIC; });
   L.sort(ACTF === 'late' ? function (a, b) { return b.late - a.late; } : function (a, b) { return Math.abs(b.diff) - Math.abs(a.diff); });
-  var h = '<section class="team"><div class="thead"><h2>Thực tế so với phê duyệt</h2><span class="note">' + docs.length + ' chứng từ Director đã duyệt trong 13 tháng' + (isDir() ? '' : ' · nhóm của bạn') + '</span><button class="btn" onclick="teamLoad()">↻ Làm mới</button></div>'
+  var h = '<section class="team"><div class="thead"><h2>Thực tế so với phê duyệt</h2><span class="note">' + docs.length + ' chứng từ Director đã duyệt trong 13 tháng' + (isDir() ? '' : ' · nhóm của bạn') + '</span><button class="btn" onclick="teamLoad(true)">↻ Làm mới</button></div>'
     + '<p class="help">So <b>số tiền duyệt</b> (Amount Approval – cột AJ) với <b>số thực tế</b> (Actual Amount – cột V, phần AFTER PURCHASE) của từng chứng từ. '
     + '<b>Tiêu ít hơn</b> cũng cần xem lại (ước tính dư, tách khoản, hoặc chưa nhập đủ). <b>Quá ngày cần</b>: đã qua ngày cần (cột N) mà dòng chưa có số thực tế.</p>'
     + '<div class="kpis k4">' + card('over', '⛔', 'Thực tế VƯỢT duyệt', over, over.length ? 'vượt tổng ' + short(sum(over, function (d) { return d.diff; })) + ' ₫' : 'không có', 'var(--bad)')
@@ -345,7 +346,7 @@ function overviewRender() {
     } else if (l.stage === 'pend' || l.stage === 'hod') { P.wait += l.est; P.nwait[l.docNo] = 1; }
   });
   var tot = { apr: 0 }; gOrder.forEach(function (g) { G[g].order.forEach(function (p) { tot.apr += G[g].m[p].apr; }); });
-  var h = '<section class="team"><div class="thead"><h2>Tổng quan chi phí theo nhóm</h2><span class="note">' + esc(R[2]) + ' · theo tháng ghi nhận chi phí (cột AM)' + (isDir() ? '' : ' · nhóm của bạn') + '</span><button class="btn" onclick="teamLoad()">↻ Làm mới</button></div>'
+  var h = '<section class="team"><div class="thead"><h2>Tổng quan chi phí theo nhóm</h2><span class="note">' + esc(R[2]) + ' · theo tháng ghi nhận chi phí (cột AM)' + (isDir() ? '' : ' · nhóm của bạn') + '</span><button class="btn" onclick="teamLoad(true)">↻ Làm mới</button></div>'
     + '<div class="tb"><div class="seg">' + [['m', 'Tháng này'], ['pm', 'Tháng trước'], ['q', 'Quý này'], ['fy', 'Kỳ ' + (fyStart(0) - 1958)], ['pfy', 'Kỳ ' + (fyStart(-1) - 1958)], ['all', 'Tất cả']].map(function (x) { return '<button class="' + (OVP === x[0] ? 'on' : '') + '" onclick="OVP=\'' + x[0] + '\';OVOPEN={};overviewRender()">' + x[1] + '</button>'; }).join('') + '</div>'
     + ovSel('one', 'Tháng', OVP === 'custom' && OVFROM === OVTO ? OVFROM : '') + ovSel('from', 'Từ', OVP === 'custom' ? OVFROM : '') + ovSel('to', 'Đến', OVP === 'custom' ? OVTO : '') + '</div>';
   if (!gOrder.length) h += '<div class="empty"><b>Không có chi phí nào trong khoảng này</b></div>';

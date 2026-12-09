@@ -11,12 +11,12 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script src="config.js?v=37"></script>
-<script src="data.js?v=37"></script>
-<script src="team.js?v=37"></script>
-<script src="charts.js?v=37"></script>
-<script src="budget.js?v=37"></script>
-<script src="pl.js?v=37"></script>
+<script src="config.js?v=38"></script>
+<script src="data.js?v=38"></script>
+<script src="team.js?v=38"></script>
+<script src="charts.js?v=38"></script>
+<script src="budget.js?v=38"></script>
+<script src="pl.js?v=38"></script>
 <style>
 :root{
   /* MMH Brand · bộ 0 thang xanh (skill mmh-brand, 10/2026) */
@@ -387,7 +387,7 @@ header{background:#fff;color:#22384F;border-bottom:1px solid #DDE3EA;position:st
   <div class="ptitle" id="ptitle"></div>
   <div class="sp"></div>
   <span class="sync" id="sync"></span><span class="who" id="who"></span>
-  <button class="ibtn" onclick="load()" title="Làm mới">↻<span class="hide-s"> Làm mới</span></button>
+  <button class="ibtn" onclick="load(true)" title="Làm mới">↻<span class="hide-s"> Làm mới</span></button>
   <button class="ibtn inst" id="inst" onclick="install()" title="Cài app lên điện thoại / máy tính" hidden>📲<span> Cài app</span></button>
   <button class="ibtn" id="nbtn" onclick="askNotif()" title="Bật thông báo & số trên biểu tượng app" hidden>🔔</button>
   <button class="ibtn" id="rbtn" onclick="rulesView()" title="Định mức chi phí">📏<span class="hide-s"> Định mức</span></button>
@@ -425,28 +425,30 @@ function setup(err){
 function saveSetup(e){e.preventDefault();forgetMe();DATA=null;TEAM=null;BME=null;BREP={};BFC={};PLD=null;BFILE='';PAGE='inbox';store('mmh_api',document.getElementById('u').value.trim());store('mmh_key',document.getElementById('k').value.trim());load();}
 
 /* ---------- load ---------- */
-function load(){
+// force = bấm Làm mới / sau khi duyệt: đọc lại tất cả; không force: dữ liệu vừa đọc (< 90 giây) thì dùng luôn
+function load(force){
   if(!apiUrl()||!store('mmh_key')){setup();return;}
   if(!ME)ME=cachedMe();
   if(ME)roleUi();
-  getMe().then(function(m){roleUi();budgetInit();
+  getMe().then(function(m){roleUi();budgetInit(force);
     if(!m.full&&(!TEAM_PAGES[PAGE]||PAGE==='users'))PAGE='hod';
-    if(TEAM_PAGES[PAGE])go(PAGE);else loadInbox();
+    if(TEAM_PAGES[PAGE]){if(force&&/^(hod|mine|actual|overview)$/.test(PAGE)){paintNav();teamLoad(true);}else go(PAGE);}else loadInbox(force);
   }).catch(function(e){var m=e.message||String(e);if(/mã truy cập|APP_KEY|fetch|JSON/i.test(m))setup('Không kết nối được: '+m);else toast(m,true);});
 }
 function sideOpen(o){document.body.classList.toggle('sopen',!!o);}
 document.addEventListener('keydown',function(e){if(e.key==='Escape')sideOpen(false);});
 function roleUi(){var r=document.getElementById('rbtn');if(r)r.hidden=!(ME&&ME.full);var b=document.querySelector('.brand small');if(b&&ME&&!ME.full)b.textContent='HOD duyệt · Đề xuất PO';paintNav();}
-function loadInbox(){
+function loadInbox(force){
   PAGE='inbox';paintNav();
   if(!DATA){var c=cachedInbox();if(c&&c.pending){DATA=c;STALE=true;render();}}else if(document.querySelector('.rules'))render();
+  if(!force&&DATA&&DATA.at&&DATA.fresh&&Date.now()-DATA.at<90*1000){STALE=false;render();sync();return;}
   if(!DATA)document.getElementById('main').innerHTML='<div class="loading">Đang đọc dữ liệu từ các file Google Sheet…</div>';
   STALE=true;sync();
-  getInbox().then(function(d){
+  getInbox(force).then(function(d){d.at=Date.now();d.fresh=1;
     if(d.errors.length&&!d.pending.length&&!d.recent.length&&/mã truy cập|APP_KEY/i.test(d.errors.join(' ')))throw new Error(d.errors[0]);
     var keep=SEL;DATA=d;STALE=false;SEL={};d.pending.forEach(function(x){if(keep[keyOf(x)])SEL[keyOf(x)]=1;});if(PAGE==='inbox')render();else sync();
     badge(d);
-    reviewInbox(d).then(function(){if(DATA===d&&PAGE==='inbox'&&!RUNNING)render();}).catch(function(e){toast('Rà soát: '+(e.message||e),true);});
+    reviewInbox(d,force).then(function(){if(DATA===d&&PAGE==='inbox'&&!RUNNING)render();}).catch(function(e){toast('Rà soát: '+(e.message||e),true);});
   }).catch(function(e){STALE=false;sync();var m=e.message||String(e);if(/mã truy cập|APP_KEY|fetch|JSON/i.test(m))setup('Không kết nối được: '+m);else toast(m,true);});
 }
 function sync(){var w=document.getElementById('sync');if(!w)return;
@@ -617,7 +619,7 @@ function bulk(action){
   C.reduce(function(p,x){return p.then(function(){return decide(x.source,x.id,action,note).then(function(){okN++;},function(e){errs.push(SRCS[x.source].label+' '+x.no+': '+(e.message||e));}).then(function(){done++;paint();});});},Promise.resolve())
    .then(function(){RUNNING=false;SEL={};
      toast((action==='approve'?'✅ Đã duyệt ':'❌ Đã từ chối ')+okN+'/'+C.length+' đề xuất. Email thông báo đã gửi.'+(errs.length?'\n⚠ Lỗi:\n'+errs.join('\n'):''),errs.length&&!okN);
-     load();});
+     load(true);});
 }
 
 /* ---------- định mức chi phí ---------- */
@@ -672,7 +674,7 @@ function rulesSave(){
   var b=document.getElementById('rsave'),R=CFG.rules;b.disabled=true;b.textContent='Đang lưu…';
   RROWS.forEach(function(r){r[8]=r[8]||'VND';r[9]=r[9]||R.scopes[0];r[10]=r[10]||R.levels[0];});
   if(RANKROWS)RANKROWS.forEach(function(r){r[2]=r[2]||R.defaultRank;});
-  saveRules(RROWS,RCOUNT,RANKROWS,RANKCOUNT).then(function(n){RCOUNT=Math.max(RCOUNT,RROWS.length);RANKCOUNT=Math.max(RANKCOUNT,RANKROWS?RANKROWS.length:0);toast('✅ Đã lưu '+n+' định mức vào Google Sheet. Đang kiểm tra lại các đề xuất…');load();})
+  saveRules(RROWS,RCOUNT,RANKROWS,RANKCOUNT).then(function(n){RCOUNT=Math.max(RCOUNT,RROWS.length);RANKCOUNT=Math.max(RANKCOUNT,RANKROWS?RANKROWS.length:0);toast('✅ Đã lưu '+n+' định mức vào Google Sheet. Đang kiểm tra lại các đề xuất…');load(true);})
     .catch(function(e){b.disabled=false;b.textContent='Lưu';toast(e.message||String(e),true);});
 }
 
@@ -700,8 +702,8 @@ function askNotif(){
     else toast('Chưa được phép thông báo. Mở Cài đặt của máy → MMH Approval → Thông báo → Cho phép.',true);
     var b=document.getElementById('nbtn');if(b)b.hidden=notifState()!=='default';});
 }
-setInterval(function(){if(RUNNING||STALE||!apiUrl()||!store('mmh_key'))return;if(PAGE==='inbox')load();else if(PAGE==='hod'||PAGE==='mine'||PAGE==='actual'||PAGE==='overview')teamLoad();},5*60*1000);
-document.addEventListener('visibilitychange',function(){if(document.visibilityState!=='visible'||RUNNING)return;if(PAGE==='inbox'&&DATA&&DATA.at&&Date.now()-DATA.at>60*1000)load();else if((PAGE==='hod'||PAGE==='mine'||PAGE==='actual'||PAGE==='overview')&&TEAM&&!TEAM_STALE)teamLoad();});
+setInterval(function(){if(RUNNING||STALE||!apiUrl()||!store('mmh_key'))return;if(PAGE==='inbox')load(true);else if(PAGE==='hod'||PAGE==='mine'||PAGE==='actual'||PAGE==='overview')teamLoad(true);},5*60*1000);
+document.addEventListener('visibilitychange',function(){if(document.visibilityState!=='visible'||RUNNING)return;if(PAGE==='inbox'&&DATA&&DATA.at&&Date.now()-DATA.at>60*1000)load(true);else if((PAGE==='hod'||PAGE==='mine'||PAGE==='actual'||PAGE==='overview')&&TEAM&&!TEAM_STALE)teamLoad();});
 
 /* ---------- cài app ---------- */
 var PROMPT=null,UA=navigator.userAgent;
